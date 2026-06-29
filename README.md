@@ -1,4 +1,35 @@
-﻿# LegalDocAI License Registry
+# LegalDocAI
 
-This repository manages license keys for LegalDocAI software.
+AI 기반 법률 문서 자동 생성 SaaS — 상용화 완료
 
+## 개요
+
+법령·판례 기반으로 법률 문서 초안을 자동 생성하는 서비스입니다.  
+변호사·법무팀·개인이 계약서, 내용증명, 고소장 등의 초안을 빠르게 작성할 수 있습니다.
+
+> 소스코드는 상용 서비스 특성상 비공개입니다.  
+> 이 저장소는 라이선스 관리 용도로 사용됩니다.
+
+## 주요 기능
+
+| 기능 | 설명 |
+|------|------|
+| 문서 자동 생성 | Claude API 기반 법률 문서 초안 생성 |
+| DOCX 출력 | 실무 사용 가능한 Word 포맷 자동 변환 |
+| 법령/판례 Q&A | 질의응답 기반 문서 작성 가이드 |
+| 라이선스 관리 | MAC 주소 기반 기기 인증 (오프라인 가능) |
+
+## 기술 스택
+
+- **Backend**: Python FastAPI
+- **AI**: Claude API (Anthropic)
+- **출력**: python-docx (DOCX 자동 생성)
+- **라이선스**: MAC 주소 기반 하드웨어 잠금
+
+## 상태
+
+상용화 완료 — 실제 사용 중
+
+## 문의
+
+nokelan@gmail.com
