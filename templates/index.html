@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>법령 검색 도구</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+:root {
+  --navy: #333333;
+  --navy-light: #666666;
+  --navy-dark: #1a1a1a;
+  --accent: #888888;
+  --green: #2e7d32;
+  --red: #c62828;
+  --bg: #f5f5f5;
+  --card: #ffffff;
+  --border: #e0e0e0;
+  --text: #1a1a1a;
+  --text-muted: #777777;
+  --shadow: 0 2px 12px rgba(0,0,0,.08);
+  --radius: 12px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Malgun Gothic','맑은 고딕','Segoe UI',sans-serif; background: linear-gradient(160deg, #ffffff 0%, #efefef 100%) fixed; color: var(--text); min-height: 100vh; }
+
+/* HEADER */
+.header {
+  background: linear-gradient(135deg, var(--navy-dark) 0%, var(--navy) 60%, var(--navy-light) 100%);
+  color: #fff; padding: 0 40px;
+  display: flex; align-items: center; justify-content: space-between;
+  height: 64px; box-shadow: 0 2px 16px rgba(0,0,0,.2);
+}
+.header-left { display: flex; align-items: center; gap: 12px; }
+.header-icon { width: 36px; height: 36px; background: rgba(255,255,255,.15); border-radius: 8px;
+  display: flex; align-items: center; justify-content: center; font-size: 18px; }
+.header h1 { font-size: 18px; font-weight: 700; letter-spacing: -.3px; }
+.header-right { display: flex; align-items: center; gap: 12px; }
+.key-status-badge { background: rgba(255,255,255,.18); border-radius: 20px; padding: 3px 12px;
+  font-size: 11px; font-weight: 600; }
+.key-status-badge.missing { background: rgba(198,40,40,.5); }
+.logout-btn { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.3);
+  color: #fff; border-radius: 6px; padding: 4px 10px; font-size: 11px; cursor: pointer;
+  font-family: inherit; }
+.logout-btn:hover { background: rgba(255,255,255,.2); }
+
+/* LAYOUT */
+.layout { display: flex; min-height: calc(100vh - 64px); }
+
+/* SIDEBAR */
+.sidebar { width: 220px; background: #fff; border-right: 1px solid var(--border);
+  padding: 20px 12px; flex-shrink: 0; display: flex; flex-direction: column; }
+.sidebar-label { font-size: 10px; font-weight: 700; color: var(--text-muted); text-transform: uppercase;
+  letter-spacing: 1px; padding: 0 8px; margin-bottom: 6px; margin-top: 16px; }
+.sidebar-label:first-child { margin-top: 0; }
+.nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px;
+  cursor: pointer; font-size: 14px; color: var(--text-muted); transition: all .15s; margin-bottom: 2px; }
+.nav-item:hover { background: #ebebeb; color: var(--navy); }
+.nav-item.active { background: #e0e0e0; color: var(--navy); font-weight: 600; }
+.nav-item .icon { font-size: 16px; width: 20px; text-align: center; }
+
+/* MAIN */
+.main { flex: 1; padding: 28px 32px; overflow-y: auto; }
+.panel { display: none; }
+.panel.active { display: block; }
+
+/* PAGE TITLE */
+.page-title { font-size: 22px; font-weight: 700; color: var(--navy); margin-bottom: 6px; }
+.page-sub { font-size: 13px; color: var(--text-muted); margin-bottom: 24px; }
+
+/* CARD */
+.card { background: var(--card); border-radius: var(--radius); border: 1px solid var(--border);
+  box-shadow: var(--shadow); padding: 24px; margin-bottom: 20px; }
+.card-title { font-size: 14px; font-weight: 700; color: var(--navy); margin-bottom: 16px;
+  padding-bottom: 12px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; }
+.card-title .dot { width: 6px; height: 6px; background: var(--accent); border-radius: 50%; }
+
+/* FORM */
+label { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted);
+  margin-bottom: 3px; text-transform: uppercase; letter-spacing: .4px; }
+.field-hint { font-size: 11px; color: #8b9bb4; margin-bottom: 5px; line-height: 1.4; }
+input[type=text], select, textarea {
+  width: 100%; padding: 10px 14px; border: 1.5px solid var(--border); border-radius: 8px;
+  font-size: 14px; font-family: inherit; color: var(--text); background: #fafbff;
+  transition: border-color .15s, box-shadow .15s;
+}
+input[type=text]:focus, select:focus, textarea:focus {
+  outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(92,107,192,.12);
+  background: #fff;
+}
+textarea { resize: vertical; }
+select { cursor: pointer; appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%236b7280' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center; padding-right: 36px; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.form-full { grid-column: 1/-1; }
+.form-group { display: flex; flex-direction: column; gap: 0; }
+
+/* DOC TYPE SELECTOR */
+.doc-type-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.doc-type-btn { padding: 14px 10px; border: 2px solid var(--border); border-radius: 10px;
+  background: #fff; cursor: pointer; text-align: center; transition: all .15s; font-family: inherit; }
+.doc-type-btn:hover { border-color: var(--accent); background: #f0f0f0; }
+.doc-type-btn.active { border-color: var(--navy); background: #e0e0e0; }
+.doc-type-btn .dt-icon { font-size: 22px; margin-bottom: 6px; color: var(--navy); }
+.doc-type-btn .dt-name { font-size: 12px; font-weight: 600; color: var(--text); }
+
+/* BUTTONS */
+.btn { padding: 10px 20px; border: none; border-radius: 8px; cursor: pointer;
+  font-size: 14px; font-weight: 600; font-family: inherit; transition: all .15s; display: inline-flex; align-items: center; gap: 6px; }
+.btn-primary { background: var(--navy); color: #fff; }
+.btn-primary:hover { background: var(--navy-dark); box-shadow: 0 4px 12px rgba(0,0,0,.2); }
+.btn-success { background: var(--green); color: #fff; }
+.btn-success:hover { background: #1b5e20; }
+.btn-ghost { background: transparent; color: var(--text-muted); border: 1.5px solid var(--border); }
+.btn-ghost:hover { background: var(--bg); color: var(--text); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+.btn-row { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; align-items: center; }
+
+/* RESULT */
+.result-wrap { position: relative; }
+.result-box { background: #fafbff; border: 1.5px solid var(--border); border-radius: 10px;
+  padding: 22px 24px; white-space: pre-wrap; font-size: 13.5px; line-height: 1.9;
+  min-height: 220px; max-height: 560px; overflow-y: auto; font-family: 'Malgun Gothic', sans-serif; }
+.result-actions { position: absolute; top: 10px; right: 12px; display: flex; gap: 6px; }
+.result-actions .btn { padding: 5px 12px; font-size: 12px; }
+
+/* DISCLAIMER BANNER */
+.disclaimer-banner { background: #fff3cd; border-bottom: 2px solid #ffc107;
+  padding: 9px 40px; font-size: 12px; color: #664d03; text-align: center; line-height: 1.5; }
+.disclaimer-banner strong { font-weight: 700; }
+
+/* DISCLAIMER */
+.disclaimer { background: #fff8e1; border: 1px solid #ffe082; border-radius: 8px;
+  padding: 10px 14px; font-size: 12px; color: #7c5c00; margin-top: 14px;
+  display: flex; align-items: flex-start; gap: 8px; }
+.disclaimer::before { content: '!'; font-weight: 700; flex-shrink: 0; }
+
+/* LOADING */
+.loading-bar { height: 3px; background: linear-gradient(90deg, var(--navy), var(--accent), var(--navy));
+  background-size: 200% 100%; animation: shimmer 1.2s infinite; border-radius: 2px; margin-bottom: 14px; display: none; }
+@keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+.loading-text { font-size: 13px; color: var(--text-muted); display: none; align-items: center; gap: 8px; }
+.dot-blink { display: flex; gap: 4px; }
+.dot-blink span { width: 6px; height: 6px; background: var(--accent); border-radius: 50%;
+  animation: blink 1.2s infinite; }
+.dot-blink span:nth-child(2) { animation-delay: .2s; }
+.dot-blink span:nth-child(3) { animation-delay: .4s; }
+@keyframes blink { 0%,80%,100%{opacity:.2} 40%{opacity:1} }
+
+/* CHAT */
+.chat-wrap { height: 460px; overflow-y: auto; border: 1.5px solid var(--border); border-radius: 10px;
+  padding: 18px; background: var(--bg); margin-bottom: 14px; scroll-behavior: smooth; }
+.msg { margin-bottom: 14px; display: flex; flex-direction: column; }
+.msg.user { align-items: flex-end; }
+.msg.ai { align-items: flex-start; }
+.bubble { max-width: 78%; padding: 11px 16px; border-radius: 14px; font-size: 13.5px; line-height: 1.65; white-space: pre-wrap; }
+.msg.user .bubble { background: var(--navy); color: #fff; border-radius: 14px 14px 4px 14px; }
+.msg.ai .bubble { background: #fff; border: 1px solid var(--border); border-radius: 14px 14px 14px 4px; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+.msg-time { font-size: 10px; color: var(--text-muted); margin-top: 4px; }
+.chat-input-wrap { display: flex; gap: 10px; }
+.chat-input-wrap input { flex: 1; }
+
+/* LAW SEARCH */
+.search-type-toggle { display: flex; gap: 0; margin-bottom: 14px; border: 1.5px solid var(--border);
+  border-radius: 8px; overflow: hidden; width: fit-content; }
+.toggle-btn { padding: 8px 20px; border: none; background: #fff; cursor: pointer; font-size: 13px;
+  font-family: inherit; font-weight: 500; color: var(--text-muted); transition: all .15s; }
+.toggle-btn.active { background: var(--navy); color: #fff; }
+.law-item { padding: 14px 0; border-bottom: 1px solid var(--border); cursor: pointer; border-radius: 6px; padding: 12px; margin-bottom: 2px; transition: background .15s; }
+.law-item:last-child { border-bottom: none; }
+.law-item:hover { background: #f0f0f0; }
+.law-name { font-weight: 700; color: var(--navy); font-size: 14px; margin-bottom: 4px; }
+.law-meta { font-size: 12px; color: var(--text-muted); display: flex; gap: 10px; flex-wrap: wrap; }
+.tag { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+.tag-current { background: #e8f5e9; color: #2e7d32; }
+.tag-type { background: #e0e0e0; color: var(--navy); }
+.search-bar { display: flex; gap: 10px; }
+.search-bar input { flex: 1; }
+
+/* SCROLLBAR */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #c5cae9; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+/* EMPTY STATE */
+.empty { text-align: center; padding: 48px 0; color: var(--text-muted); }
+.empty .empty-icon { font-size: 48px; margin-bottom: 12px; }
+.empty p { font-size: 14px; }
+</style>
+</head>
+<body>
+
+<div id="disabledOverlay" style="display:none;position:fixed;inset:0;background:#111;color:#fff;z-index:99999;align-items:center;justify-content:center;text-align:center;padding:24px">
+  <div>
+    <div style="font-size:20px;font-weight:700;margin-bottom:12px">서비스가 일시 중지되었습니다</div>
+    <div id="disabledMessageText" style="font-size:14px;color:#ccc"></div>
+  </div>
+</div>
+
+<div class="header">
+  <div class="header-left">
+    <div class="header-icon"><i class="fa-solid fa-scale-balanced"></i></div>
+    <h1>법령 검색 도구</h1>
+  </div>
+  <div class="header-right">
+    <span class="key-status-badge" id="updateBanner" style="display:none;cursor:pointer;margin-right:8px"></span>
+    <span class="key-status-badge" id="keyStatusBadge">-</span>
+    <a href="/static/manual.html" target="_blank" class="logout-btn" style="text-decoration:none">사용설명서</a>
+  </div>
+</div>
+
+<div class="layout">
+  <nav class="sidebar">
+    <div class="sidebar-label">문서</div>
+    <div class="nav-item active" onclick="switchTab('doc')"><span class="icon"><i class="fa-solid fa-file-lines"></i></span> 문서 작성</div>
+    <div class="nav-item" onclick="switchTab('analyze')"><span class="icon"><i class="fa-solid fa-magnifying-glass"></i></span> 문서 분석</div>
+    <div class="sidebar-label">검색 / 상담</div>
+    <div class="nav-item" onclick="switchTab('law')"><span class="icon"><i class="fa-solid fa-book-open"></i></span> 법령·판례</div>
+    <div class="nav-item" onclick="switchTab('chat')"><span class="icon"><i class="fa-solid fa-comments"></i></span> 법령 질의</div>
+    <div class="nav-item" onclick="switchTab('docqa')"><span class="icon"><i class="fa-solid fa-file-circle-question"></i></span> 문서 Q&amp;A</div>
+    <div class="sidebar-label">설정</div>
+    <div class="nav-item" onclick="switchTab('settings')"><span class="icon"><i class="fa-solid fa-gear"></i></span> API 키 설정</div>
+  </nav>
+
+  <main class="main">
+
+    <!-- 문서 작성 -->
+    <div id="panel-doc" class="panel active">
+      <div class="page-title">문서 작성</div>
+      <div class="page-sub">문서 유형을 선택하고 정보를 입력하면 AI가 완성된 법률 문서를 생성합니다.</div>
+      <div class="card">
+        <div class="card-title"><span class="dot"></span> 문서 유형 선택</div>
+        <div class="doc-type-grid" id="docTypeGrid"></div>
+      </div>
+      <div class="card" id="formCard" style="display:none">
+        <div class="card-title"><span class="dot"></span> <span id="formTitle">입력 정보</span></div>
+        <div class="form-grid" id="formFields"></div>
+        <div class="loading-bar" id="genBar"></div>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="btnGenerate" onclick="generateDoc()">문서 생성</button>
+          <div class="loading-text" id="genLoading"><div class="dot-blink"><span></span><span></span><span></span></div> AI가 문서를 작성하고 있습니다...</div>
+        </div>
+      </div>
+      <div class="card" id="resultCard" style="display:none">
+        <div class="card-title"><span class="dot"></span> 생성된 문서</div>
+        <div class="result-wrap">
+          <div class="result-box" id="docResult"></div>
+          <div class="result-actions">
+            <button class="btn btn-ghost" onclick="copyResult()">복사</button>
+            <button class="btn btn-success" onclick="exportPdf()">PDF 저장</button>
+            <button class="btn btn-ghost" onclick="exportDocx()">Word 저장</button>
+          </div>
+        </div>
+        <div class="disclaimer">이 문서는 참고용이며 실제 법적 효력을 위해서는 전문 법률가의 검토를 권장합니다.</div>
+      </div>
+    </div>
+
+    <!-- 문서 분석 -->
+    <div id="panel-analyze" class="panel">
+      <div class="page-title">문서 분석</div>
+      <div class="page-sub">계약서나 법률 문서를 붙여넣으면 위험 조항, 누락 조항, 핵심 내용을 분석합니다.</div>
+      <div class="card">
+        <div class="card-title"><span class="dot"></span> 분석할 문서 입력</div>
+        <div class="form-group">
+          <label>문서 내용 붙여넣기</label>
+          <textarea id="analyzeText" rows="13" placeholder="계약서, 합의서, 법률 문서 등의 전체 내용을 여기에 붙여넣기 하세요..."></textarea>
+        </div>
+        <div class="loading-bar" id="analyzeBar"></div>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="btnAnalyze" onclick="analyzeDoc()">분석 시작</button>
+          <div class="loading-text" id="analyzeLoading"><div class="dot-blink"><span></span><span></span><span></span></div> 문서를 분석하고 있습니다...</div>
+        </div>
+      </div>
+      <div class="card" id="analyzeResultCard" style="display:none">
+        <div class="card-title"><span class="dot"></span> 분석 결과</div>
+        <div class="result-wrap">
+          <div class="result-box" id="analyzeResult"></div>
+          <div class="result-actions">
+            <button class="btn btn-ghost" onclick="copyAnalyze()">복사</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 법령 검색 -->
+    <div id="panel-law" class="panel">
+      <div class="page-title">법령 · 판례 검색</div>
+      <div class="page-sub">법제처 데이터베이스에서 법령과 판례를 검색합니다.</div>
+      <div class="card">
+        <div class="card-title"><span class="dot"></span> 검색</div>
+        <div class="search-type-toggle">
+          <button class="toggle-btn active" id="toggleLaw" onclick="setSearchType('law')">법령 검색</button>
+          <button class="toggle-btn" id="togglePrec" onclick="setSearchType('precedent')">판례 검색</button>
+        </div>
+        <div class="search-bar">
+          <input type="text" id="lawKeyword" placeholder="검색어를 입력하세요 (예: 주택임대차보호법, 사기죄)" onkeydown="if(event.key==='Enter')searchLaw()">
+          <button class="btn btn-primary" onclick="searchLaw()">검색</button>
+        </div>
+      </div>
+      <div class="card" id="lawResultCard" style="display:none">
+        <div class="card-title"><span class="dot"></span> 검색 결과</div>
+        <div id="lawResult"></div>
+      </div>
+    </div>
+
+
+    <!-- 법령 질의 -->
+    <div id="panel-chat" class="panel">
+      <div class="page-title">법령 질의 응답</div>
+      <div class="page-sub">법령·판례·절차 등 법령 정보를 검색하여 안내합니다. 법률 상담이 아닌 법령 검색 도구입니다.</div>
+      <div class="card">
+        <div class="card-title"><span class="dot"></span> 상담 채팅</div>
+        <div class="chat-wrap" id="chatBox">
+          <div class="msg ai">
+            <div class="bubble">안녕하세요. 법령 검색 도우미입니다.<br>본 서비스는 법령 정보 검색·조회 도구이며 법률 상담이 아닙니다.<br>법령, 판례, 법적 절차에 관한 질문을 해주세요.</div>
+            <div class="msg-time">AI 도우미</div>
+          </div>
+        </div>
+        <div class="chat-input-wrap">
+          <input type="text" id="chatInput" placeholder="법률 관련 질문을 입력하세요..." onkeydown="if(event.key==='Enter')sendChat()">
+          <button class="btn btn-primary" id="btnChat" onclick="sendChat()">전송</button>
+        </div>
+        <div class="disclaimer" style="margin-top:12px">AI 답변은 참고용이며 실제 법적 판단은 전문 법률가에게 문의하세요.</div>
+      </div>
+    </div>
+
+    <!-- 문서 Q&A -->
+    <div id="panel-docqa" class="panel">
+      <div class="page-title">문서 Q&amp;A</div>
+      <div class="page-sub">문서를 업로드하면 내용을 기반으로 질문에 답변합니다. (PDF, Word, txt 지원)</div>
+      <div class="card">
+        <div class="card-title"><span class="dot"></span> 문서 업로드</div>
+        <div id="dropZone" style="border:2px dashed var(--border);border-radius:10px;padding:32px;text-align:center;cursor:pointer;transition:border-color .2s;margin-bottom:12px"
+             onclick="document.getElementById('docFileInput').click()"
+             ondragover="event.preventDefault();this.style.borderColor='var(--navy)'"
+             ondragleave="this.style.borderColor='var(--border)'"
+             ondrop="handleFileDrop(event)">
+          <i class="fa-solid fa-cloud-arrow-up" style="font-size:32px;color:var(--accent);margin-bottom:8px;display:block"></i>
+          <div style="font-size:14px;color:var(--text-muted)">클릭하거나 파일을 여기로 드래그하세요</div>
+          <div style="font-size:12px;color:#bbb;margin-top:4px">PDF, Word(.docx), 텍스트 파일 / 최대 10MB</div>
+        </div>
+        <input type="file" id="docFileInput" accept=".pdf,.docx,.doc,.txt" style="display:none" onchange="uploadDoc(this.files[0])">
+        <div id="docUploadStatus" style="font-size:13px;color:var(--text-muted);min-height:18px"></div>
+      </div>
+      <div class="card" id="docqaCard" style="display:none">
+        <div class="card-title"><span class="dot"></span> 문서 기반 Q&amp;A</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+          <span id="docqaFileName" style="font-size:13px;font-weight:600;color:var(--navy)"></span>
+          <button onclick="resetDocQA()" style="background:none;border:1px solid var(--border);border-radius:6px;padding:3px 10px;font-size:12px;cursor:pointer;color:var(--text-muted)">다른 파일</button>
+        </div>
+        <div class="chat-wrap" id="docqaBox">
+          <div class="msg ai"><div class="bubble">문서를 읽었습니다. 내용에 대해 무엇이든 질문하세요.</div><div class="msg-time">AI 도우미</div></div>
+        </div>
+        <div class="chat-input-wrap">
+          <input type="text" id="docqaInput" placeholder="예: 위약금 조항이 뭐야? / 계약기간이 언제까지야?" onkeydown="if(event.key==='Enter')sendDocQA()">
+          <button class="btn btn-primary" id="btnDocQA" onclick="sendDocQA()">질문</button>
+        </div>
+        <div class="disclaimer" style="margin-top:12px">업로드한 문서 내용만을 기반으로 답변합니다. 문서에 없는 내용은 답변하지 않습니다.</div>
+      </div>
+    </div>
+
+    <!-- 설정 -->
+    <div id="panel-settings" class="panel">
+      <div class="page-title">API 키 설정</div>
+      <div class="page-sub">문서 생성/분석/질의에는 Claude, OpenAI, Gemini 중 선택한 AI 공급자의 키가, 법령·판례 검색에는 법제처 API 키가 필요합니다. 각자 발급받은 키를 입력하세요. 키는 이 PC에 암호화되어 저장되며 외부로 전송되지 않습니다.</div>
+
+      <div class="card">
+        <div class="card-title"><span class="dot"></span> AI 공급자 선택</div>
+        <div class="form-group">
+          <label>사용할 AI 공급자</label>
+          <div class="field-hint">문서 생성/분석/질의/문서 Q&amp;A에 사용할 AI를 선택하세요. 선택한 공급자의 API 키가 아래에 설정되어 있어야 합니다.</div>
+          <select id="providerSelect">
+            <option value="claude">Claude (Anthropic)</option>
+            <option value="openai">OpenAI (GPT)</option>
+            <option value="gemini">Gemini (Google)</option>
+          </select>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="saveProvider()">공급자 저장</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="dot"></span> Claude API 키 <span id="claudeStatusText" style="font-size:12px;font-weight:400;margin-left:8px"></span></div>
+        <div class="form-group">
+          <label>API 키</label>
+          <div class="field-hint">Anthropic 콘솔(console.anthropic.com)에서 발급받은 키를 입력하세요.</div>
+          <input type="password" id="claudeKeyInput" placeholder="설정된 키가 있으면 비워두면 유지됩니다">
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="saveSettings('claude')">Claude 키 저장</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="dot"></span> OpenAI API 키 <span id="openaiStatusText" style="font-size:12px;font-weight:400;margin-left:8px"></span></div>
+        <div class="form-group">
+          <label>API 키</label>
+          <div class="field-hint">OpenAI 플랫폼(platform.openai.com)에서 발급받은 키를 입력하세요.</div>
+          <input type="password" id="openaiKeyInput" placeholder="설정된 키가 있으면 비워두면 유지됩니다">
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="saveSettings('openai')">OpenAI 키 저장</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="dot"></span> Gemini API 키 <span id="geminiStatusText" style="font-size:12px;font-weight:400;margin-left:8px"></span></div>
+        <div class="form-group">
+          <label>API 키</label>
+          <div class="field-hint">Google AI Studio(aistudio.google.com)에서 발급받은 키를 입력하세요.</div>
+          <input type="password" id="geminiKeyInput" placeholder="설정된 키가 있으면 비워두면 유지됩니다">
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="saveSettings('gemini')">Gemini 키 저장</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="dot"></span> 법제처 API 키 <span id="lawStatusText" style="font-size:12px;font-weight:400;margin-left:8px"></span></div>
+        <div class="form-group">
+          <label>API 키</label>
+          <div class="field-hint">법제처 Open API(open.law.go.kr)에서 발급받은 키를 입력하세요. 법령·판례 검색에 사용됩니다.</div>
+          <input type="password" id="lawKeyInput" placeholder="설정된 키가 있으면 비워두면 유지됩니다">
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="saveSettings('law')">법제처 키 저장</button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+let docTypes = [];
+let chatHistory = [];
+let currentDocType = '';
+let currentDocContent = '';
+let searchType = 'law';
+let docqaText = '';
+let docqaHistory = [];
+
+const DOC_ICONS = {
+  lawsuit:'<i class="fa-solid fa-gavel"></i>',
+  content_cert:'<i class="fa-solid fa-envelope"></i>',
+  contract_lease:'<i class="fa-solid fa-house"></i>',
+  contract_service:'<i class="fa-solid fa-laptop-code"></i>',
+  contract_employment:'<i class="fa-solid fa-user-tie"></i>',
+  agreement:'<i class="fa-solid fa-handshake"></i>',
+  complaint:'<i class="fa-solid fa-triangle-exclamation"></i>',
+  iou:'<i class="fa-solid fa-coins"></i>'
+};
+
+function headers() {
+  return { 'Content-Type': 'application/json' };
+}
+
+// SETTINGS
+async function loadSettingsStatus() {
+  try {
+    const res = await fetch('/api/settings-status');
+    const s = await res.json();
+    const badge = document.getElementById('keyStatusBadge');
+    const providerOk = { claude: s.claude_configured, openai: s.openai_configured, gemini: s.gemini_configured }[s.ai_provider];
+    if (providerOk && s.law_configured) {
+      badge.textContent = '키 설정 완료';
+      badge.classList.remove('missing');
+    } else {
+      badge.textContent = '키 설정 필요';
+      badge.classList.add('missing');
+    }
+    document.getElementById('claudeStatusText').textContent = s.claude_configured ? '(설정됨)' : '(미설정)';
+    document.getElementById('claudeStatusText').style.color = s.claude_configured ? 'var(--green)' : 'var(--red)';
+    document.getElementById('openaiStatusText').textContent = s.openai_configured ? '(설정됨)' : '(미설정)';
+    document.getElementById('openaiStatusText').style.color = s.openai_configured ? 'var(--green)' : 'var(--red)';
+    document.getElementById('geminiStatusText').textContent = s.gemini_configured ? '(설정됨)' : '(미설정)';
+    document.getElementById('geminiStatusText').style.color = s.gemini_configured ? 'var(--green)' : 'var(--red)';
+    document.getElementById('lawStatusText').textContent = s.law_configured ? '(설정됨)' : '(미설정)';
+    document.getElementById('lawStatusText').style.color = s.law_configured ? 'var(--green)' : 'var(--red)';
+    if (s.ai_provider) document.getElementById('providerSelect').value = s.ai_provider;
+    return s;
+  } catch(e) {
+    return { claude_configured: false, openai_configured: false, gemini_configured: false, law_configured: false, ai_provider: 'claude' };
+  }
+}
+
+async function saveSettings(kind) {
+  const body = { claude_api_key: '', law_api_key: '', openai_api_key: '', gemini_api_key: '' };
+  if (kind === 'claude') body.claude_api_key = document.getElementById('claudeKeyInput').value.trim();
+  if (kind === 'law') body.law_api_key = document.getElementById('lawKeyInput').value.trim();
+  if (kind === 'openai') body.openai_api_key = document.getElementById('openaiKeyInput').value.trim();
+  if (kind === 'gemini') body.gemini_api_key = document.getElementById('geminiKeyInput').value.trim();
+  if (!body.claude_api_key && !body.law_api_key && !body.openai_api_key && !body.gemini_api_key) { showToast('입력한 키가 없습니다', 'warn'); return; }
+  try {
+    const res = await fetch('/api/settings', { method: 'POST', headers: headers(), body: JSON.stringify(body) });
+    if (!res.ok) { const d = await res.json(); showToast(d.detail || '저장 실패', 'warn'); return; }
+    if (kind === 'claude') document.getElementById('claudeKeyInput').value = '';
+    if (kind === 'law') document.getElementById('lawKeyInput').value = '';
+    if (kind === 'openai') document.getElementById('openaiKeyInput').value = '';
+    if (kind === 'gemini') document.getElementById('geminiKeyInput').value = '';
+    showToast('저장되었습니다');
+    await loadSettingsStatus();
+  } catch(e) {
+    showToast('오류: ' + e.message, 'warn');
+  }
+}
+
+async function saveProvider() {
+  const provider = document.getElementById('providerSelect').value;
+  try {
+    const res = await fetch('/api/settings', { method: 'POST', headers: headers(), body: JSON.stringify({ ai_provider: provider }) });
+    if (!res.ok) { const d = await res.json(); showToast(d.detail || '저장 실패', 'warn'); return; }
+    showToast('AI 공급자가 저장되었습니다');
+    await loadSettingsStatus();
+  } catch(e) {
+    showToast('오류: ' + e.message, 'warn');
+  }
+}
+
+// INIT
+async function init() {
+  const res = await fetch('/api/doc-types');
+  docTypes = await res.json();
+  const grid = document.getElementById('docTypeGrid');
+  grid.innerHTML = '';
+  docTypes.forEach(d => {
+    const btn = document.createElement('button');
+    btn.className = 'doc-type-btn';
+    btn.innerHTML = `<div class="dt-icon">${DOC_ICONS[d.id]||'<i class="fa-solid fa-file"></i>'}</div><div class="dt-name">${d.name}</div>`;
+    btn.onclick = () => selectDocType(d.id, btn);
+    grid.appendChild(btn);
+  });
+}
+
+function switchTab(name) {
+  const tabs = ['doc','analyze','law','chat','docqa','settings'];
+  document.querySelectorAll('.nav-item').forEach((el, i) => el.classList.toggle('active', tabs[i] === name));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+}
+
+function selectDocType(id, btn) {
+  document.querySelectorAll('.doc-type-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentDocType = id;
+  const dt = docTypes.find(d => d.id === id);
+  document.getElementById('formTitle').textContent = dt.name + ' 작성';
+  const container = document.getElementById('formFields');
+  container.innerHTML = '';
+  dt.fields.forEach(f => {
+    const wrap = document.createElement('div');
+    const isLong = /incident|content|desc|special|evidence|damage|agreement_content/.test(f.id);
+    wrap.className = 'form-group' + (isLong ? ' form-full' : '');
+    const hintHtml = f.hint ? `<div class="field-hint">${f.hint}</div>` : '';
+    if (f.type === 'select' && f.options) {
+      const opts = ['', ...f.options, '직접입력'].map(o =>
+        `<option value="${o}">${o || '-- 선택하세요 --'}</option>`).join('');
+      wrap.innerHTML = `<label for="${f.id}_sel">${f.label}</label>${hintHtml}` +
+        `<select id="${f.id}_sel" onchange="onSelectField(this,'${f.id}')">${opts}</select>` +
+        `<input type="text" id="${f.id}" placeholder="직접 입력" style="display:none;margin-top:6px">`;
+    } else {
+      wrap.innerHTML = `<label for="${f.id}">${f.label}</label>${hintHtml}` +
+        (isLong ? `<textarea id="${f.id}" rows="4" placeholder="${f.label}을 입력하세요"></textarea>`
+                 : `<input type="text" id="${f.id}" placeholder="${f.label}">`);
+    }
+    container.appendChild(wrap);
+  });
+  document.getElementById('formCard').style.display = 'block';
+  document.getElementById('resultCard').style.display = 'none';
+  document.getElementById('formCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function onSelectField(sel, inputId) {
+  const input = document.getElementById(inputId);
+  if (sel.value === '직접입력') {
+    input.style.display = '';
+    input.value = '';
+    input.focus();
+  } else {
+    input.style.display = 'none';
+    input.value = sel.value;
+  }
+}
+
+function setLoading(barId, textId, btnId, on) {
+  document.getElementById(barId).style.display = on ? 'block' : 'none';
+  const lt = document.getElementById(textId); lt.style.display = on ? 'flex' : 'none';
+  if (btnId) document.getElementById(btnId).disabled = on;
+}
+
+async function generateDoc() {
+  const dt = docTypes.find(d => d.id === currentDocType);
+  if (!dt) return;
+  const fields = {};
+  dt.fields.forEach(f => { const el = document.getElementById(f.id); fields[f.id] = el ? el.value : ''; });
+  setLoading('genBar', 'genLoading', 'btnGenerate', true);
+  try {
+    const res = await fetch('/api/generate', { method: 'POST', headers: headers(), body: JSON.stringify({ doc_type: currentDocType, fields }) });
+    if (!res.ok) { const d = await res.json(); showToast(d.detail || '오류 발생', 'warn'); return; }
+    const data = await res.json();
+    currentDocContent = data.content || data.error || '오류 발생';
+    document.getElementById('docResult').textContent = currentDocContent;
+    document.getElementById('resultCard').style.display = 'block';
+    document.getElementById('resultCard').scrollIntoView({ behavior: 'smooth' });
+  } finally { setLoading('genBar', 'genLoading', 'btnGenerate', false); }
+}
+
+function copyResult() {
+  navigator.clipboard.writeText(currentDocContent).then(() => showToast('클립보드에 복사되었습니다'));
+}
+
+async function exportPdf() {
+  const dt = docTypes.find(d => d.id === currentDocType);
+  const res = await fetch('/api/export-pdf', { method: 'POST', headers: headers(), body: JSON.stringify({ title: dt ? dt.name : '법률문서', content: currentDocContent }) });
+  const blob = await res.blob();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = (dt ? dt.name : '법률문서') + '.pdf'; a.click();
+}
+
+async function exportDocx() {
+  const dt = docTypes.find(d => d.id === currentDocType);
+  const title = dt ? dt.name : '법률문서';
+  const res = await fetch('/api/export-docx', { method: 'POST', headers: headers(), body: JSON.stringify({ title, content: currentDocContent }) });
+  const blob = await res.blob();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = title + '.docx'; a.click();
+}
+
+async function analyzeDoc() {
+  const text = document.getElementById('analyzeText').value.trim();
+  if (!text) { showToast('분석할 문서를 입력해주세요', 'warn'); return; }
+  setLoading('analyzeBar', 'analyzeLoading', 'btnAnalyze', true);
+  try {
+    const res = await fetch('/api/analyze', { method: 'POST', headers: headers(), body: JSON.stringify({ text }) });
+    if (!res.ok) { const d = await res.json(); showToast(d.detail || '오류 발생', 'warn'); return; }
+    const data = await res.json();
+    document.getElementById('analyzeResult').textContent = data.content || data.error;
+    document.getElementById('analyzeResultCard').style.display = 'block';
+    document.getElementById('analyzeResultCard').scrollIntoView({ behavior: 'smooth' });
+  } finally { setLoading('analyzeBar', 'analyzeLoading', 'btnAnalyze', false); }
+}
+
+function copyAnalyze() {
+  navigator.clipboard.writeText(document.getElementById('analyzeResult').textContent).then(() => showToast('클립보드에 복사되었습니다'));
+}
+
+function setSearchType(type) {
+  searchType = type;
+  document.getElementById('toggleLaw').classList.toggle('active', type === 'law');
+  document.getElementById('togglePrec').classList.toggle('active', type === 'precedent');
+}
+
+async function searchLaw() {
+  const keyword = document.getElementById('lawKeyword').value.trim();
+  if (!keyword) return;
+  document.getElementById('lawResultCard').style.display = 'none';
+  try {
+    const res = await fetch('/api/law-search', { method: 'POST', headers: headers(), body: JSON.stringify({ keyword, search_type: searchType }) });
+    if (!res.ok) { const d = await res.json(); showToast(d.detail || '오류 발생', 'warn'); return; }
+    const data = await res.json();
+    const container = document.getElementById('lawResult');
+    if (data.error) { container.innerHTML = `<p style="color:var(--red)">${data.error}</p>`; }
+    else {
+      const items = data.result?.LawSearch?.law || data.result?.PrecSearch?.prec || [];
+      if (!items.length) {
+        container.innerHTML = '<div class="empty"><p>검색 결과가 없습니다.</p></div>';
+      } else {
+        container.innerHTML = items.map(item => {
+          const seqId = item.법령일련번호 || item.판례일련번호 || '';
+          const dtype = item.판례일련번호 ? 'prec' : 'law';
+          const lawUrl = dtype === 'prec'
+            ? `https://www.law.go.kr/precInfoP.do?mode=0&precSeq=${seqId}`
+            : `https://www.law.go.kr/법령/${(item.법령명한글 || '').replace(/\s+/g, '')}`;
+          return `
+          <div class="law-item" onclick="window.open('${lawUrl}','_blank')">
+            <div class="law-name">${item.법령명한글||item.사건명||item.판례명||'-'} <span style="font-size:11px;font-weight:400;color:#9aa">&#9656; 법제처에서 보기</span></div>
+            <div class="law-meta">
+              ${item.현행연혁코드 ? '<span class="tag tag-current">현행</span>' : ''}
+              ${item.법령구분명 ? `<span class="tag tag-type">${item.법령구분명}</span>` : ''}
+              ${item.공포일자 ? '공포일: ' + item.공포일자 : ''}
+              ${item.선고일자 ? '선고일: ' + item.선고일자 : ''}
+              ${item.사건번호 ? '사건번호: ' + item.사건번호 : ''}
+              ${item.법원명 ? item.법원명 : ''}
+            </div>
+          </div>`;
+        }).join('');
+      }
+    }
+    document.getElementById('lawResultCard').style.display = 'block';
+  } catch(e) {
+    document.getElementById('lawResult').innerHTML = `<p style="color:var(--red)">오류: ${e.message}</p>`;
+    document.getElementById('lawResultCard').style.display = 'block';
+  }
+}
+
+
+async function sendChat() {
+  const input = document.getElementById('chatInput');
+  const msg = input.value.trim();
+  if (!msg) return;
+  input.value = '';
+  document.getElementById('btnChat').disabled = true;
+
+  const box = document.getElementById('chatBox');
+  const now = new Date().toLocaleTimeString('ko-KR', {hour:'2-digit', minute:'2-digit'});
+  box.innerHTML += `<div class="msg user"><div class="bubble">${esc(msg)}</div><div class="msg-time">${now}</div></div>`;
+  chatHistory.push({role:'user', content:msg});
+
+  const thinking = document.createElement('div');
+  thinking.className = 'msg ai';
+  thinking.innerHTML = '<div class="bubble"><div class="dot-blink"><span></span><span></span><span></span></div></div>';
+  box.appendChild(thinking);
+  box.scrollTop = box.scrollHeight;
+
+  try {
+    const res = await fetch('/api/chat', { method: 'POST', headers: headers(), body: JSON.stringify({ message: msg, history: chatHistory.slice(-12) }) });
+    if (!res.ok) {
+      const d = await res.json();
+      thinking.innerHTML = `<div class="bubble" style="color:var(--red)">${esc(d.detail || '오류 발생')}</div>`;
+      document.getElementById('btnChat').disabled = false;
+      box.scrollTop = box.scrollHeight; return;
+    }
+    const data = await res.json();
+    const reply = data.content || '오류가 발생했습니다.';
+    chatHistory.push({role:'assistant', content:reply});
+    thinking.innerHTML = `<div class="bubble">${esc(reply)}</div><div class="msg-time">AI 도우미</div>`;
+  } catch(e) {
+    thinking.innerHTML = `<div class="bubble" style="color:var(--red)">오류: ${e.message}</div>`;
+  }
+  box.scrollTop = box.scrollHeight;
+  document.getElementById('btnChat').disabled = false;
+  input.focus();
+}
+
+function esc(t) {
+  return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+}
+
+function handleFileDrop(e) {
+  e.preventDefault();
+  document.getElementById('dropZone').style.borderColor = 'var(--border)';
+  const file = e.dataTransfer.files[0];
+  if (file) uploadDoc(file);
+}
+
+async function uploadDoc(file) {
+  if (!file) return;
+  const status = document.getElementById('docUploadStatus');
+  status.textContent = '업로드 중...';
+  const formData = new FormData();
+  formData.append('file', file);
+  try {
+    const res = await fetch('/api/upload-doc', { method: 'POST', body: formData });
+    if (!res.ok) { const d = await res.json(); status.textContent = '오류: ' + (d.detail || '업로드 실패'); return; }
+    const data = await res.json();
+    docqaText = data.text;
+    docqaHistory = [];
+    document.getElementById('docqaFileName').textContent = data.filename + (data.truncated ? ' (일부만 로드됨, ' + Math.round(data.chars/1000) + 'KB)' : ' (' + Math.round(data.chars/100)/10 + 'KB)');
+    document.getElementById('docqaBox').innerHTML = '<div class="msg ai"><div class="bubble">문서를 읽었습니다. 내용에 대해 무엇이든 질문하세요.</div><div class="msg-time">AI 도우미</div></div>';
+    document.getElementById('docqaCard').style.display = 'block';
+    status.textContent = data.truncated ? '일부만 로드됨 (최대 12,000자). 긴 문서는 핵심 부분이 잘릴 수 있습니다.' : '업로드 완료.';
+    document.getElementById('docqaInput').focus();
+  } catch(e) {
+    status.textContent = '오류: ' + e.message;
+  }
+}
+
+async function sendDocQA() {
+  const input = document.getElementById('docqaInput');
+  const question = input.value.trim();
+  if (!question || !docqaText) return;
+  input.value = '';
+  document.getElementById('btnDocQA').disabled = true;
+
+  const box = document.getElementById('docqaBox');
+  const now = new Date().toLocaleTimeString('ko-KR', {hour:'2-digit', minute:'2-digit'});
+  box.innerHTML += `<div class="msg user"><div class="bubble">${esc(question)}</div><div class="msg-time">${now}</div></div>`;
+  docqaHistory.push({role:'user', content:question});
+
+  const thinking = document.createElement('div');
+  thinking.className = 'msg ai';
+  thinking.innerHTML = '<div class="bubble"><div class="dot-blink"><span></span><span></span><span></span></div></div>';
+  box.appendChild(thinking);
+  box.scrollTop = box.scrollHeight;
+
+  try {
+    const res = await fetch('/api/doc-qa', { method: 'POST', headers: headers(), body: JSON.stringify({ doc_text: docqaText, question, history: docqaHistory.slice(-10) }) });
+    if (!res.ok) { const d = await res.json(); thinking.innerHTML = `<div class="bubble" style="color:var(--red)">${esc(d.detail||'오류')}</div>`; document.getElementById('btnDocQA').disabled=false; return; }
+    const data = await res.json();
+    const reply = data.content || '오류가 발생했습니다.';
+    docqaHistory.push({role:'assistant', content:reply});
+    thinking.innerHTML = `<div class="bubble">${esc(reply)}</div><div class="msg-time">AI 도우미</div>`;
+  } catch(e) {
+    thinking.innerHTML = `<div class="bubble" style="color:var(--red)">오류: ${e.message}</div>`;
+  }
+  box.scrollTop = box.scrollHeight;
+  document.getElementById('btnDocQA').disabled = false;
+  input.focus();
+}
+
+function resetDocQA() {
+  docqaText = '';
+  docqaHistory = [];
+  document.getElementById('docqaCard').style.display = 'none';
+  document.getElementById('docUploadStatus').textContent = '';
+  document.getElementById('docFileInput').value = '';
+}
+
+function showToast(msg, type='info') {
+  const t = document.createElement('div');
+  t.style.cssText = `position:fixed;bottom:24px;right:24px;background:${type==='warn'?'#c62828':'#333333'};color:#fff;padding:12px 20px;border-radius:8px;font-size:13px;font-weight:600;box-shadow:0 4px 16px rgba(0,0,0,.2);z-index:9999;transition:opacity .3s`;
+  t.textContent = msg; document.body.appendChild(t);
+  setTimeout(() => { t.style.opacity='0'; setTimeout(()=>t.remove(), 300); }, 2500);
+}
+
+async function loadVersionStatus() {
+  try {
+    const res = await fetch('/api/version-status');
+    return await res.json();
+  } catch (e) {
+    return { current_version: '', latest_version: '', update_available: false, disabled: false, disabled_message: '', update_message: '' };
+  }
+}
+
+// STARTUP
+(async () => {
+  const v = await loadVersionStatus();
+  if (v.disabled) {
+    document.getElementById('disabledMessageText').textContent = v.disabled_message || '자세한 내용은 관리자에게 문의해주세요.';
+    document.getElementById('disabledOverlay').style.display = 'flex';
+    return;
+  }
+  if (v.update_available) {
+    const banner = document.getElementById('updateBanner');
+    banner.textContent = `업데이트 있음 (v${v.latest_version})`;
+    banner.style.display = 'inline-block';
+    banner.onclick = () => showToast(v.update_message || '새 버전이 있습니다.');
+  }
+  await init();
+  const s = await loadSettingsStatus();
+  if (!s.claude_configured || !s.law_configured) {
+    showToast('API 키를 설정해주세요', 'warn');
+    switchTab('settings');
+  }
+})();
+</script>
+</body>
+</html>

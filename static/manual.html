@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 법률 문서 도우미 — 사용 설명서</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; background: #f4f6fa; color: #222; line-height: 1.7; }
+  .cover {
+    background: linear-gradient(135deg, #1a365d 0%, #2d6aa0 100%);
+    color: white; text-align: center; padding: 60px 40px 50px;
+  }
+  .cover .icon { font-size: 64px; margin-bottom: 16px; }
+  .cover h1 { font-size: 28px; font-weight: 700; margin-bottom: 8px; letter-spacing: -0.5px; }
+  .cover .subtitle { font-size: 15px; opacity: 0.85; }
+  .cover .version { display: inline-block; margin-top: 20px; background: rgba(255,255,255,0.18); padding: 4px 16px; border-radius: 20px; font-size: 13px; }
+  .container { max-width: 860px; margin: 0 auto; padding: 40px 24px 60px; }
+  .toc {
+    background: white; border-radius: 10px; padding: 28px 32px;
+    margin-bottom: 36px; box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+  }
+  .toc h2 { font-size: 16px; color: #1a365d; margin-bottom: 14px; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; }
+  .toc ol { padding-left: 20px; }
+  .toc li { margin-bottom: 6px; }
+  .toc a { color: #2d6aa0; text-decoration: none; font-size: 14px; }
+  .toc a:hover { text-decoration: underline; }
+  .section {
+    background: white; border-radius: 10px; padding: 32px;
+    margin-bottom: 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+  }
+  h2.sec { font-size: 20px; color: #1a365d; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 2px solid #e2e8f0; }
+  h3 { font-size: 16px; color: #2d5a8e; margin: 20px 0 10px; }
+  p { margin-bottom: 12px; font-size: 14.5px; }
+  ul, ol { padding-left: 22px; margin-bottom: 12px; }
+  li { font-size: 14.5px; margin-bottom: 5px; }
+  .step {
+    display: flex; align-items: flex-start; gap: 14px; margin-bottom: 16px;
+    background: #f8fafd; border-radius: 8px; padding: 14px 16px;
+  }
+  .step-num {
+    background: #1a365d; color: white; width: 28px; height: 28px;
+    border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700; flex-shrink: 0; margin-top: 1px;
+  }
+  .step-body { flex: 1; }
+  .step-body strong { display: block; font-size: 14.5px; color: #1a365d; margin-bottom: 4px; }
+  .step-body span { font-size: 13.5px; color: #555; }
+  .tip {
+    background: #eff8ff; border-left: 4px solid #2d6aa0; padding: 12px 16px;
+    border-radius: 0 6px 6px 0; margin: 14px 0; font-size: 13.5px; color: #1a365d;
+  }
+  .warn {
+    background: #fff8e1; border-left: 4px solid #f0a500; padding: 12px 16px;
+    border-radius: 0 6px 6px 0; margin: 14px 0; font-size: 13.5px; color: #7a5a00;
+  }
+  .tab-card {
+    border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 16px; overflow: hidden;
+  }
+  .tab-header {
+    background: #1a365d; color: white; padding: 10px 18px; font-size: 14.5px; font-weight: 600;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .tab-body { padding: 16px 18px; }
+  .tab-body p { margin-bottom: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 14px; }
+  th { background: #1a365d; color: white; padding: 10px 14px; text-align: left; }
+  td { padding: 9px 14px; border-bottom: 1px solid #e8ecf2; }
+  tr:last-child td { border-bottom: none; }
+  tr:nth-child(even) td { background: #f8fafd; }
+  .faq-q { font-weight: 600; color: #1a365d; margin-top: 16px; margin-bottom: 4px; font-size: 14.5px; }
+  .faq-a { font-size: 14px; color: #444; padding-left: 14px; border-left: 3px solid #d0dff0; }
+  footer { text-align: center; font-size: 12px; color: #aaa; margin-top: 40px; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="icon">&#9878;</div>
+  <h1>AI 법률 문서 도우미</h1>
+  <div class="subtitle">인공지능 기반 법률 문서 작성 · 분석 · 상담 서비스</div>
+  <div class="version">사용 설명서 v1.0 &nbsp;|&nbsp; 2025</div>
+</div>
+
+<div class="container">
+
+  <div class="toc">
+    <h2>목차</h2>
+    <ol>
+      <li><a href="#sec1">프로그램 개요</a></li>
+      <li><a href="#sec2">시스템 요구사항</a></li>
+      <li><a href="#sec3">설치 및 시작 방법</a></li>
+      <li><a href="#sec4">라이센스 키 입력</a></li>
+      <li><a href="#sec5">기능별 사용 방법</a>
+        <ol>
+          <li><a href="#sec5-1">문서 작성</a></li>
+          <li><a href="#sec5-2">문서 분석</a></li>
+          <li><a href="#sec5-3">법령·판례 검색</a></li>
+          <li><a href="#sec5-4">법률 상담 채팅</a></li>
+        </ol>
+      </li>
+      <li><a href="#sec6">요금제 및 사용 한도</a></li>
+      <li><a href="#sec7">자주 묻는 질문 (FAQ)</a></li>
+      <li><a href="#sec8">주의사항 및 면책 고지</a></li>
+    </ol>
+  </div>
+
+  <!-- 1. 개요 -->
+  <div class="section" id="sec1">
+    <h2 class="sec">1. 프로그램 개요</h2>
+    <p>AI 법률 문서 도우미는 인공지능을 활용해 법률 문서 작성, 계약서 분석, 법령 검색, 법률 상담을 제공하는 프로그램입니다.</p>
+    <table>
+      <tr><th>기능</th><th>설명</th></tr>
+      <tr><td>문서 작성</td><td>소장, 내용증명, 계약서, 고소장, 차용증 등 8종 자동 작성</td></tr>
+      <tr><td>문서 분석</td><td>계약서 등 문서의 위험 조항 및 누락 항목 분석</td></tr>
+      <tr><td>법령·판례 검색</td><td>법제처 연동 — 현행 법령 및 판례 실시간 검색</td></tr>
+      <tr><td>법률 상담</td><td>AI 법률 전문가와 채팅형 상담</td></tr>
+    </table>
+    <div class="warn">이 프로그램은 법률 참고 목적으로 제공됩니다. 실제 법적 효력은 반드시 전문 법률가에게 확인받으시기 바랍니다.</div>
+  </div>
+
+  <!-- 2. 시스템 요구사항 -->
+  <div class="section" id="sec2">
+    <h2 class="sec">2. 시스템 요구사항</h2>
+    <table>
+      <tr><th>항목</th><th>최소 사양</th></tr>
+      <tr><td>운영체제</td><td>Windows 10 / 11 (64비트)</td></tr>
+      <tr><td>RAM</td><td>4GB 이상 (8GB 권장)</td></tr>
+      <tr><td>저장공간</td><td>500MB 이상</td></tr>
+      <tr><td>인터넷</td><td>필수 (AI API 및 법령 검색)</td></tr>
+      <tr><td>브라우저</td><td>Chrome, Edge, Firefox 최신 버전</td></tr>
+    </table>
+  </div>
+
+  <!-- 3. 설치 및 시작 -->
+  <div class="section" id="sec3">
+    <h2 class="sec">3. 설치 및 시작 방법</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <strong>설치 파일 실행</strong>
+        <span>전달받은 <code>AI법률문서도우미_설치파일.exe</code>를 더블클릭합니다.</span>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <strong>설치 진행</strong>
+        <span>화면 안내에 따라 '다음' 클릭. 바탕화면에 아이콘 만들기에 체크하는 것을 권장합니다.</span>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <strong>프로그램 실행</strong>
+        <span>바탕화면의 <b>AI 법률 문서 도우미</b> 아이콘을 더블클릭합니다. 잠시 후 브라우저가 자동으로 열립니다.</span>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-body">
+        <strong>라이센스 키 입력</strong>
+        <span>처음 실행 시 라이센스 키 입력 창이 나타납니다. 발급받은 키를 입력하세요.</span>
+      </div>
+    </div>
+    <div class="tip">브라우저가 자동으로 열리지 않으면 주소창에 <b>http://127.0.0.1:8500</b> 을 직접 입력하세요.</div>
+  </div>
+
+  <!-- 4. 라이센스 키 -->
+  <div class="section" id="sec4">
+    <h2 class="sec">4. 라이센스 키 입력</h2>
+    <p>프로그램을 처음 실행하면 라이센스 키 입력 창이 나타납니다.</p>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <strong>키 입력</strong>
+        <span>구매 시 발급받은 라이센스 키 (20자리 영문+숫자)를 입력합니다.</span>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <strong>확인 클릭</strong>
+        <span>입력 후 '확인' 버튼을 클릭하면 인증이 완료됩니다.</span>
+      </div>
+    </div>
+    <div class="tip">라이센스 키는 브라우저에 저장됩니다. 같은 PC에서는 다시 입력하지 않아도 됩니다.</div>
+    <div class="warn">라이센스 키는 타인과 공유하지 마세요. 사용 횟수가 공유됩니다.</div>
+  </div>
+
+  <!-- 5. 기능별 사용법 -->
+  <div class="section" id="sec5">
+    <h2 class="sec">5. 기능별 사용 방법</h2>
+
+    <div id="sec5-1" class="tab-card">
+      <div class="tab-header">&#128196; 문서 작성</div>
+      <div class="tab-body">
+        <p>소장, 내용증명, 임대차계약서, 근로계약서 등 8종의 법률 문서를 AI가 자동으로 작성합니다.</p>
+        <h3>사용 순서</h3>
+        <ol>
+          <li>왼쪽 메뉴에서 <b>문서 작성</b> 클릭</li>
+          <li>원하는 문서 종류 선택 (예: 소장, 고소장 등)</li>
+          <li>각 입력란에 정보 입력 (입력란 아래 안내 문구 참고)</li>
+          <li><b>문서 생성</b> 버튼 클릭 → AI가 문서 작성 (약 10~20초)</li>
+          <li>생성된 문서 확인 후 <b>PDF 저장</b> 또는 복사</li>
+        </ol>
+        <div class="tip">입력란 아래 회색 글씨가 입력 안내입니다. 예를 들어 '원고'는 피해를 입어 소송을 제기하는 사람입니다.</div>
+      </div>
+    </div>
+
+    <div id="sec5-2" class="tab-card">
+      <div class="tab-header">&#128269; 문서 분석</div>
+      <div class="tab-body">
+        <p>계약서나 법률 문서를 붙여넣으면 위험 조항, 누락 항목, 불리한 조건을 AI가 분석합니다.</p>
+        <h3>사용 순서</h3>
+        <ol>
+          <li>왼쪽 메뉴에서 <b>문서 분석</b> 클릭</li>
+          <li>분석할 문서 내용을 텍스트 입력창에 붙여넣기</li>
+          <li><b>분석 시작</b> 버튼 클릭</li>
+          <li>결과에서 위험 조항, 누락 항목 확인</li>
+        </ol>
+        <div class="tip">PDF나 이미지 문서는 텍스트로 복사한 뒤 붙여넣기 하세요. 최대 약 4,000자까지 분석 가능합니다.</div>
+      </div>
+    </div>
+
+    <div id="sec5-3" class="tab-card">
+      <div class="tab-header">&#128218; 법령·판례 검색</div>
+      <div class="tab-body">
+        <p>법제처 공식 데이터베이스에서 현행 법령과 판례를 검색합니다.</p>
+        <h3>사용 순서</h3>
+        <ol>
+          <li>왼쪽 메뉴에서 <b>법령·판례</b> 클릭</li>
+          <li>검색어 입력 (예: 임대차, 해고, 사기죄)</li>
+          <li><b>법령 검색</b> 또는 <b>판례 검색</b> 버튼 선택</li>
+          <li>결과에서 원하는 법령 또는 판례 확인</li>
+        </ol>
+        <div class="tip">같은 검색어는 24시간 동안 결과가 저장되어 빠르게 다시 볼 수 있습니다.</div>
+      </div>
+    </div>
+
+    <div id="sec5-4" class="tab-card">
+      <div class="tab-header">&#128172; 법률 상담 채팅</div>
+      <div class="tab-body">
+        <p>법률 관련 궁금한 사항을 AI 법률 전문가에게 채팅으로 질문할 수 있습니다.</p>
+        <h3>사용 순서</h3>
+        <ol>
+          <li>왼쪽 메뉴에서 <b>법률 상담</b> 클릭</li>
+          <li>질문 입력 후 Enter 또는 전송 버튼 클릭</li>
+          <li>AI 답변 확인 (약 5~15초)</li>
+        </ol>
+        <div class="warn">법률 상담 채팅은 <b>법률 관련 질문에만</b> 답변합니다. 여행, 날씨 등 법률 외 질문에는 응답하지 않습니다.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. 요금제 -->
+  <div class="section" id="sec6">
+    <h2 class="sec">6. 요금제 및 사용 한도</h2>
+    <table>
+      <tr><th>플랜</th><th>문서 작성</th><th>문서 분석</th><th>법령 검색</th><th>AI 상담</th><th>유효기간</th></tr>
+      <tr><td>기본</td><td>10회/일</td><td>5회/일</td><td>무제한</td><td>20회/일</td><td>구매일로부터 1년</td></tr>
+      <tr><td>스탠다드</td><td>30회/일</td><td>20회/일</td><td>무제한</td><td>50회/일</td><td>구매일로부터 1년</td></tr>
+      <tr><td>프리미엄</td><td>무제한</td><td>무제한</td><td>무제한</td><td>무제한</td><td>구매일로부터 1년</td></tr>
+    </table>
+    <div class="tip">사용 현황은 화면 우측 상단 사용량 버튼에서 확인할 수 있습니다.</div>
+  </div>
+
+  <!-- 7. FAQ -->
+  <div class="section" id="sec7">
+    <h2 class="sec">7. 자주 묻는 질문 (FAQ)</h2>
+
+    <div class="faq-q">Q. 프로그램을 실행했는데 브라우저가 열리지 않습니다.</div>
+    <div class="faq-a">잠시 기다린 후 브라우저 주소창에 <b>http://127.0.0.1:8500</b> 을 직접 입력하세요. 방화벽이 막고 있다면 Windows 방화벽에서 8500 포트를 허용해 주세요.</div>
+
+    <div class="faq-q">Q. 라이센스 키가 유효하지 않다고 합니다.</div>
+    <div class="faq-a">키를 복사·붙여넣기 할 때 앞뒤 공백이 포함되지 않았는지 확인하세요. F5로 페이지를 새로고침한 뒤 다시 시도하세요.</div>
+
+    <div class="faq-q">Q. 문서 생성 중 오류가 발생합니다.</div>
+    <div class="faq-a">인터넷 연결을 확인하세요. 일시적인 AI 서버 오류인 경우 1~2분 후 다시 시도하면 정상 동작합니다.</div>
+
+    <div class="faq-q">Q. 생성된 문서를 법원에 바로 제출할 수 있나요?</div>
+    <div class="faq-a">AI가 생성한 문서는 참고 초안입니다. 실제 제출 전에 반드시 변호사 또는 법무사의 검토를 받으시기 바랍니다.</div>
+
+    <div class="faq-q">Q. 입력한 개인정보는 어떻게 관리되나요?</div>
+    <div class="faq-a">입력 정보는 문서 생성 목적으로만 AI API에 전송되며, 별도 서버에 저장되지 않습니다. 라이센스 키와 사용 횟수 정보만 로컬 PC에 저장됩니다.</div>
+
+    <div class="faq-q">Q. 한 라이센스 키를 여러 PC에서 사용할 수 있나요?</div>
+    <div class="faq-a">가능하지만 일일 사용 횟수는 합산됩니다. 여러 명이 동시에 사용하면 한도에 빨리 도달할 수 있습니다.</div>
+  </div>
+
+  <!-- 8. 주의사항 -->
+  <div class="section" id="sec8">
+    <h2 class="sec">8. 주의사항 및 면책 고지</h2>
+    <ul>
+      <li>이 프로그램이 생성하는 모든 법률 문서 및 상담 내용은 <b>참고용 정보</b>이며, 법적 효력을 보장하지 않습니다.</li>
+      <li>실제 소송, 계약 체결, 형사 신고 등 법적 행위 전에는 반드시 <b>전문 변호사 또는 법무사의 검토</b>를 받으시기 바랍니다.</li>
+      <li>AI 답변에 오류가 포함될 수 있으며, 최신 법령 개정 사항이 즉시 반영되지 않을 수 있습니다.</li>
+      <li>라이센스 키를 제3자에게 양도하거나 공유하는 행위는 금지됩니다.</li>
+      <li>프로그램 사용으로 발생하는 법적 분쟁에 대해 개발사는 책임을 지지 않습니다.</li>
+    </ul>
+    <div class="warn">법률 문제는 복잡한 사실관계와 법령 해석이 필요합니다. AI가 놓치는 부분이 있을 수 있으므로 중요한 사안은 반드시 전문가와 상담하세요.</div>
+  </div>
+
+  <footer>
+    AI 법률 문서 도우미 &copy; 2025 &nbsp;|&nbsp; 문의: 구매처로 연락 주세요
+  </footer>
+
+</div>
+</body>
+</html>

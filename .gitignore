@@ -1,0 +1,10 @@
+config.json
+licenses.db
+dist/
+build/
+__pycache__/
+*.pyc
+*.spec
+.env
+server.log
+graphify-out/
