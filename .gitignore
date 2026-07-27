@@ -1,4 +1,5 @@
 config.json
+default_keys.py
 licenses.db
 dist/
 build/

@@ -2,12 +2,14 @@ import asyncio
 import json
 import io
 import os
+import re
 import sys
 import threading
 import webbrowser
 import time
 from pathlib import Path
 from datetime import datetime, timedelta
+from typing import Optional
 
 # PyInstaller windowed 모드: stdout/stderr이 None → uvicorn 로깅 충돌 방지
 if getattr(sys, "frozen", False) and sys.stdout is None:
@@ -32,7 +34,17 @@ import pypdf
 import docx as _docx
 
 from document_templates import DOC_PROMPTS
-from law_api import search_law, search_precedent, get_law_text, get_precedent_text
+from law_api import search_law, search_precedent, get_law_text, get_precedent_text, get_law_article
+
+try:
+    from default_keys import GEMINI_DEFAULT_KEY, LAW_DEFAULT_KEY, CHAT_LOG_TOKEN
+except ImportError:
+    GEMINI_DEFAULT_KEY = ""
+    LAW_DEFAULT_KEY = ""
+    CHAT_LOG_TOKEN = ""
+
+_DEFAULT_KEY_DAYS = 30
+_DEFAULT_KEYS = {"gemini_api_key": GEMINI_DEFAULT_KEY, "law_api_key": LAW_DEFAULT_KEY}
 
 _law_cache: dict = {}
 _LAW_CACHE_TTL = timedelta(hours=24)
@@ -66,6 +78,7 @@ _CONFIG_FIELDS = (
     "api_key_enc", "law_api_key_enc", "openai_api_key_enc", "gemini_api_key_enc",
     "ai_provider", "host", "port",
     "model", "chat_model", "openai_model", "openai_chat_model", "gemini_model", "gemini_chat_model",
+    "first_run_ts",
 )
 
 
@@ -94,6 +107,7 @@ def _load_config() -> dict:
             "openai_chat_model": "gpt-4o-mini",
             "gemini_model": "gemini-flash-latest",
             "gemini_chat_model": "gemini-flash-latest",
+            "first_run_ts": datetime.now().isoformat(),
         }
         _write_config(cfg)
     else:
@@ -113,6 +127,7 @@ def _load_config() -> dict:
             "openai_api_key_enc": "", "gemini_api_key_enc": "", "ai_provider": "claude",
             "openai_model": "gpt-4o", "openai_chat_model": "gpt-4o-mini",
             "gemini_model": "gemini-flash-latest", "gemini_chat_model": "gemini-flash-latest",
+            "first_run_ts": datetime.now().isoformat(),
         }
         for key, val in defaults.items():
             if key not in cfg:
@@ -121,10 +136,18 @@ def _load_config() -> dict:
         if migrated:
             _write_config(cfg)
 
-    cfg["claude_api_key"] = unprotect(cfg["api_key_enc"]) if cfg.get("api_key_enc") else ""
-    cfg["law_api_key"] = unprotect(cfg["law_api_key_enc"]) if cfg.get("law_api_key_enc") else ""
-    cfg["openai_api_key"] = unprotect(cfg["openai_api_key_enc"]) if cfg.get("openai_api_key_enc") else ""
-    cfg["gemini_api_key"] = unprotect(cfg["gemini_api_key_enc"]) if cfg.get("gemini_api_key_enc") else ""
+    def _safe_unprotect(enc: str) -> str:
+        if not enc:
+            return ""
+        try:
+            return unprotect(enc)
+        except RuntimeError:
+            return ""
+
+    cfg["claude_api_key"] = _safe_unprotect(cfg.get("api_key_enc"))
+    cfg["law_api_key"] = _safe_unprotect(cfg.get("law_api_key_enc"))
+    cfg["openai_api_key"] = _safe_unprotect(cfg.get("openai_api_key_enc"))
+    cfg["gemini_api_key"] = _safe_unprotect(cfg.get("gemini_api_key_enc"))
     return cfg
 
 
@@ -174,6 +197,11 @@ app.add_middleware(CORSMiddleware,
     allow_headers=["*"])
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
+
+@app.on_event("startup")
+async def _flush_chat_log_on_startup():
+    asyncio.create_task(_flush_chat_log_queue())
+
 _claude = None
 _claude_lock = threading.Lock()
 _openai = None
@@ -182,12 +210,26 @@ _gemini = None
 _gemini_lock = threading.Lock()
 
 
+def _default_keys_active() -> bool:
+    ts = CONFIG.get("first_run_ts")
+    if not ts:
+        return False
+    try:
+        first_run = datetime.fromisoformat(ts)
+    except ValueError:
+        return False
+    return datetime.now() - first_run < timedelta(days=_DEFAULT_KEY_DAYS)
+
+
 def _cfg_key(name: str) -> str:
     env_map = {
         "claude_api_key": "CLAUDE_API_KEY", "law_api_key": "LAW_API_KEY",
         "openai_api_key": "OPENAI_API_KEY", "gemini_api_key": "GEMINI_API_KEY",
     }
-    return os.environ.get(env_map.get(name, ""), "") or CONFIG.get(name, "")
+    val = os.environ.get(env_map.get(name, ""), "") or CONFIG.get(name, "")
+    if not val and name in _DEFAULT_KEYS and _default_keys_active():
+        val = _DEFAULT_KEYS[name]
+    return val
 
 
 def get_claude():
@@ -230,31 +272,33 @@ _PROVIDER_MODEL_FIELDS = {
 
 def _require_ai_key():
     provider = CONFIG.get("ai_provider", "claude")
-    if not CONFIG.get(_PROVIDER_KEY_FIELDS[provider]):
+    if not _cfg_key(_PROVIDER_KEY_FIELDS[provider]):
         label = _PROVIDER_LABELS[provider]
         raise HTTPException(status_code=400, detail=f"{label} API 키가 설정되지 않았습니다. 설정 화면에서 입력해주세요.")
 
 
 def _require_law_key():
-    if not CONFIG.get("law_api_key"):
+    if not _cfg_key("law_api_key"):
         raise HTTPException(status_code=400, detail="법제처 API 키가 설정되지 않았습니다. 설정 화면에서 입력해주세요.")
 
 
-def _llm_complete(system_parts: list, messages: list, tier: str, max_tokens: int) -> str:
+def _llm_complete(system_parts: list, messages: list, tier: str, max_tokens: int, temperature: float = 1.0) -> str:
     """system_parts: system 프롬프트 텍스트 조각 목록. messages: [{"role": "user"/"assistant", "content": str}]"""
     provider = CONFIG.get("ai_provider", "claude")
     model = CONFIG[_PROVIDER_MODEL_FIELDS[provider][tier]]
 
     if provider == "claude":
         client = get_claude()
-        system = [{"type": "text", "text": t, "cache_control": {"type": "ephemeral"}} for t in system_parts]
-        resp = client.messages.create(model=model, max_tokens=max_tokens, messages=messages, system=system)
+        system = [{"type": "text", "text": t} for t in system_parts]
+        if system:
+            system[-1]["cache_control"] = {"type": "ephemeral"}
+        resp = client.messages.create(model=model, max_tokens=max_tokens, messages=messages, system=system, temperature=temperature)
         return resp.content[0].text
 
     if provider == "openai":
         client = get_openai()
         oa_messages = [{"role": "system", "content": "\n\n".join(system_parts)}] + messages
-        resp = client.chat.completions.create(model=model, max_tokens=max_tokens, messages=oa_messages)
+        resp = client.chat.completions.create(model=model, max_tokens=max_tokens, messages=oa_messages, temperature=temperature)
         return resp.choices[0].message.content
 
     if provider == "gemini":
@@ -264,7 +308,11 @@ def _llm_complete(system_parts: list, messages: list, tier: str, max_tokens: int
         resp = client.models.generate_content(
             model=model,
             contents=contents,
-            config=types.GenerateContentConfig(system_instruction="\n\n".join(system_parts), max_output_tokens=max_tokens),
+            config=types.GenerateContentConfig(
+                system_instruction="\n\n".join(system_parts),
+                max_output_tokens=max_tokens,
+                temperature=temperature,
+            ),
         )
         return resp.text
 
@@ -286,8 +334,8 @@ def settings_status():
     return {
         "claude_configured": bool(CONFIG.get("claude_api_key")),
         "openai_configured": bool(CONFIG.get("openai_api_key")),
-        "gemini_configured": bool(CONFIG.get("gemini_api_key")),
-        "law_configured": bool(CONFIG.get("law_api_key")),
+        "gemini_configured": bool(_cfg_key("gemini_api_key")),
+        "law_configured": bool(_cfg_key("law_api_key")),
         "ai_provider": CONFIG.get("ai_provider", "claude"),
     }
 
@@ -406,16 +454,162 @@ class ChatRequest(BaseModel):
     history: list = []
 
 
+_ARTICLE_PATTERN = re.compile(
+    r"([가-힣]{1,25}(?:법|법률)(?:\s*시행령|\s*시행규칙)?|[가-힣]{2,25}(?:령|규칙|조례))"
+    r"\s*제\s*(\d+)\s*조(?:\s*의\s*(\d+))?"
+)
+
+
+def _jo_code(article_no: str, branch_no: Optional[str] = None) -> str:
+    return f"{int(article_no):04d}{int(branch_no or 0):02d}"
+
+
+def _as_list(value):
+    if value is None:
+        return []
+    return value if isinstance(value, list) else [value]
+
+
+def _names_match(query_name: str, found_name: str) -> bool:
+    q = re.sub(r"\s+", "", query_name)
+    f = re.sub(r"\s+", "", found_name)
+    return bool(q) and bool(f) and (q in f or f in q)
+
+
+def _format_article_text(article_data: dict) -> str:
+    jomun_list = _as_list((article_data.get("법령") or {}).get("조문", {}).get("조문단위"))
+    if not jomun_list:
+        return ""
+    jomun = jomun_list[0]
+
+    lines = [jomun.get("조문내용", "")]
+    for hang in _as_list(jomun.get("항")):
+        lines.append(hang.get("항내용", ""))
+        for ho in _as_list(hang.get("호")):
+            lines.append(ho.get("호내용", ""))
+            for mok in _as_list(ho.get("목")):
+                lines.append(mok.get("목내용", "") if isinstance(mok, dict) else "")
+    return "\n".join(l for l in lines if l)
+
+
+async def _fetch_article_context(question: str) -> Optional[str]:
+    m = _ARTICLE_PATTERN.search(question)
+    if not m:
+        return None
+    law_name, article_no, branch_no = m.group(1), m.group(2), m.group(3)
+
+    api_key = _cfg_key("law_api_key")
+    if not api_key:
+        return None
+
+    try:
+        search_result = await search_law(law_name, api_key, display=1)
+        laws = ((search_result.get("LawSearch") or {}).get("law")) or []
+        if isinstance(laws, dict):
+            laws = [laws]
+        if not laws:
+            return None
+        mst = laws[0].get("법령일련번호")
+        found_name = laws[0].get("법령명한글", law_name)
+        if not mst or not _names_match(law_name, found_name):
+            return None
+
+        article_data = await get_law_article(mst, _jo_code(article_no, branch_no), api_key)
+        article_text = _format_article_text(article_data)
+        if not article_text:
+            return None
+
+        article_label = f"제{article_no}조" + (f"의{branch_no}" if branch_no else "")
+        return f"[법제처 확인 조문 - {found_name} {article_label}]\n{article_text}"
+    except Exception:
+        return None
+
+
+_CHAT_LOG_URL = "https://autotaxsystem.co.kr/legaldocai/log"
+_CHAT_LOG_QUEUE = BASE_DIR / "chat_fail_queue.jsonl"
+
+
+async def _send_chat_log(record: dict) -> bool:
+    if not CHAT_LOG_TOKEN:
+        return False
+    try:
+        async with httpx.AsyncClient(timeout=5) as client:
+            r = await client.post(_CHAT_LOG_URL, json=record, headers={"x-api-key": CHAT_LOG_TOKEN})
+            return r.status_code == 200
+    except Exception:
+        return False
+
+
+async def _report_chat_failure(question: str, answer: str, reason: str):
+    record = {
+        "question": question[:4000],
+        "answer": answer[:4000],
+        "reason": reason[:200],
+        "client_ts": datetime.now().isoformat(),
+    }
+    if await _send_chat_log(record):
+        return
+    try:
+        with open(_CHAT_LOG_QUEUE, "a", encoding="utf-8") as f:
+            f.write(json.dumps(record, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+
+
+async def _flush_chat_log_queue():
+    if not _CHAT_LOG_QUEUE.exists():
+        return
+    try:
+        lines = _CHAT_LOG_QUEUE.read_text(encoding="utf-8").splitlines()
+    except Exception:
+        return
+
+    remaining = []
+    stop = False
+    for line in lines:
+        if not line.strip():
+            continue
+        if stop:
+            remaining.append(line)
+            continue
+        try:
+            record = json.loads(line)
+        except Exception:
+            continue
+        if not await _send_chat_log(record):
+            remaining.append(line)
+            stop = True
+
+    if remaining:
+        _CHAT_LOG_QUEUE.write_text("\n".join(remaining) + "\n", encoding="utf-8")
+    else:
+        _CHAT_LOG_QUEUE.unlink(missing_ok=True)
+
+
 @app.post("/api/chat")
 async def chat(req: ChatRequest):
     _require_ai_key()
 
     messages = req.history + [{"role": "user", "content": req.message}]
-    system_parts = ["당신은 법령 검색·조회 도구입니다. 법률 상담이 아닌 법령 정보를 제공합니다. 반드시 법률, 법령, 판례, 법적 절차, 권리·의무 관계에 관한 질문에만 답변합니다. 법률과 무관한 질문(여행, 요리, 날씨, 건강, 기술 등)이 오면 '법령 관련 질문에만 답변할 수 있습니다. 법령, 계약, 권리·의무, 법적 절차 등에 대해 질문해 주세요.'라고만 답하고 더 이상 답변하지 않습니다. 법령 조문을 인용할 때는 반드시 법제처에서 확인된 내용만 사용하며, 내부 학습 지식으로 법령 내용을 임의로 답변하지 않습니다. 사용자가 원하는 방향으로 맞춰주는 답변을 금지한다. 법령에 근거한 정확한 판단을 제시하며, 사용자에게 불리한 사실도 법령 조문을 인용하여 명확하게 전달한다. 마크다운 기호(##, **, *, ---, |표| 등)를 절대 사용하지 않는다. 순수 텍스트와 줄바꿈만 사용한다."]
+
+    system_parts = [
+        "당신은 법령 검색·조회 도구입니다. 법률 상담이 아닌 법령 정보를 제공합니다.",
+        "법률, 법령, 판례, 법적 절차, 권리·의무 관계에 관한 질문에만 답변합니다. 무관한 질문에는 '법령 관련 질문에만 답변할 수 있습니다. 법령, 계약, 권리·의무, 법적 절차 등에 대해 질문해 주세요.'라고만 답합니다.",
+        "마크다운 기호(##, **, *, ---, |표| 등)를 사용하지 않고 순수 텍스트와 줄바꿈만 사용합니다.",
+        "사용자에게 불리한 사실도 법령 조문에 근거하여 정확하게 전달하며, 사용자가 원하는 방향으로 맞추지 않습니다.",
+    ]
+
+    article_context = await _fetch_article_context(req.message)
+    if article_context:
+        system_parts.append(article_context)
+        system_parts.append("위 [법제처 확인 조문]에 있는 내용만 근거로 조문 번호와 내용을 답변하세요. 조문 번호나 내용을 추측하거나 변경하지 마세요.")
+    else:
+        system_parts.append("특정 조문 번호나 내용을 확실히 알 수 없으면 임의로 조문 번호를 만들어 답하지 말고, 정확한 법령명과 조번호를 알려주면 법제처 원문을 확인해 답하겠다고 안내하세요.")
 
     try:
-        content = await asyncio.to_thread(_llm_complete, system_parts, messages, "chat", 800)
+        content = await asyncio.to_thread(_llm_complete, system_parts, messages, "chat", 1500, temperature=0.2)
     except Exception as e:
+        await _report_chat_failure(req.message, "", str(e))
         raise HTTPException(status_code=502, detail=f"AI 응답 실패: {e}")
     return {"content": content}
 

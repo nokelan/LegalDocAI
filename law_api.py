@@ -31,6 +31,12 @@ async def get_law_text(law_id: str, api_key: str) -> dict:
     })
 
 
+async def get_law_article(mst: str, jo_code: str, api_key: str) -> dict:
+    return await _get(f"{LAW_BASE}/lawService.do", {
+        "OC": api_key, "target": "law", "type": "JSON", "MST": mst, "JO": jo_code,
+    })
+
+
 async def search_precedent(keyword: str, api_key: str, display: int = 5) -> dict:
     return await _get(f"{LAW_BASE}/lawSearch.do", {
         "OC": api_key, "target": "prec", "type": "JSON",
