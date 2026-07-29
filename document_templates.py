@@ -100,7 +100,33 @@ DOC_PROMPTS = {
     },
 
     "contract_service": {
-        "name": "용역(프리랜서)계약서",
+        "name": "용역계약서",
+        "fields": [
+            {"id": "client_name", "label": "발주자(갑) 이름/회사명", "hint": "일을 맡기는 사람 또는 회사 (갑 = 돈 주는 쪽)"},
+            {"id": "provider_name", "label": "수주자(을) 이름", "hint": "일을 받아서 수행하는 사람 (을 = 프리랜서)"},
+            {"id": "service_desc", "label": "용역 내용", "hint": "어떤 업무를 수행하는지 구체적으로 (예: 웹사이트 디자인 및 개발)"},
+            {"id": "fee", "label": "계약금액 (원)", "hint": "총 용역 대금 (숫자만)"},
+            {"id": "payment_terms", "label": "지급 조건 (예: 완료 후 7일 이내)", "hint": "언제, 어떻게 대금을 지급하는지"},
+            {"id": "start_date", "label": "시작일", "hint": "용역 시작 날짜"},
+            {"id": "end_date", "label": "납품/완료일", "hint": "결과물 제출 또는 업무 완료 날짜"},
+            {"id": "special_terms", "label": "특약 (없으면 생략)", "hint": "저작권 귀속, 비밀유지, 수정 횟수 등 추가 합의사항"},
+        ],
+        "prompt": """당신은 법률 전문가입니다. 아래 정보로 용역계약서를 작성하세요.
+
+갑(발주자): {client_name}
+을(수주자): {provider_name}
+용역내용: {service_desc}
+계약금액: {fee}원
+지급조건: {payment_terms}
+기간: {start_date} ~ {end_date}
+특약: {special_terms}
+
+민법 및 상관습에 따른 용역계약서 형식으로 작성하세요.
+저작권, 비밀유지, 계약해지, 손해배상 조항 포함.""",
+    },
+
+    "contract_freelance": {
+        "name": "프리랜서계약서",
         "fields": [
             {"id": "client_name", "label": "발주자(갑) 이름/회사명", "hint": "일을 맡기는 사람 또는 회사 (갑 = 돈 주는 쪽)"},
             {"id": "provider_name", "label": "수주자(을) 이름", "hint": "일을 받아서 수행하는 사람 (을 = 프리랜서)"},

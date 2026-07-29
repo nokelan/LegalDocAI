@@ -319,7 +319,7 @@ select { cursor: pointer; appearance: none;
           </div>
         </div>
         <div class="chat-input-wrap">
-          <input type="text" id="chatInput" placeholder="법률 관련 질문을 입력하세요..." onkeydown="if(event.key==='Enter')sendChat()">
+          <input type="text" id="chatInput" maxlength="2500" placeholder="법률 관련 질문을 입력하세요..." onkeydown="if(event.key==='Enter')sendChat()">
           <button class="btn btn-primary" id="btnChat" onclick="sendChat()">전송</button>
         </div>
         <div class="disclaimer" style="margin-top:12px">AI 답변은 참고용이며 실제 법적 판단은 전문 법률가에게 문의하세요.</div>
@@ -354,7 +354,7 @@ select { cursor: pointer; appearance: none;
           <div class="msg ai"><div class="bubble">문서를 읽었습니다. 내용에 대해 무엇이든 질문하세요.</div><div class="msg-time">AI 도우미</div></div>
         </div>
         <div class="chat-input-wrap">
-          <input type="text" id="docqaInput" placeholder="예: 위약금 조항이 뭐야? / 계약기간이 언제까지야?" onkeydown="if(event.key==='Enter')sendDocQA()">
+          <input type="text" id="docqaInput" maxlength="2500" placeholder="예: 위약금 조항이 뭐야? / 계약기간이 언제까지야?" onkeydown="if(event.key==='Enter')sendDocQA()">
           <button class="btn btn-primary" id="btnDocQA" onclick="sendDocQA()">질문</button>
         </div>
         <div class="disclaimer" style="margin-top:12px">업로드한 문서 내용만을 기반으로 답변합니다. 문서에 없는 내용은 답변하지 않습니다.</div>
@@ -364,7 +364,21 @@ select { cursor: pointer; appearance: none;
     <!-- 설정 -->
     <div id="panel-settings" class="panel">
       <div class="page-title">API 키 설정</div>
-      <div class="page-sub">문서 생성/분석/질의에는 Claude, OpenAI, Gemini 중 선택한 AI 공급자의 키가, 법령·판례 검색에는 법제처 API 키가 필요합니다. 각자 발급받은 키를 입력하세요. 키는 이 PC에 암호화되어 저장되며 외부로 전송되지 않습니다.</div>
+      <div class="page-sub">문서 생성/분석/질의에는 Claude, OpenAI, Gemini 중 선택한 AI 공급자의 키가, 법령·판례 검색에는 법제처 API 키가 필요합니다. 각자 발급받은 키를 입력하세요. 키는 이 PC에 암호화되어 저장되며 외부로 전송되지 않습니다.
+        <a href="/key-guide" target="_blank" style="color:var(--navy);font-weight:700;text-decoration:underline">API 키 발급 방법 안내 보기 →</a>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="dot"></span> 프로그램 업데이트</div>
+        <div class="form-group">
+          <div class="field-hint">현재 버전: <span id="currentVersionText">-</span></div>
+          <div id="updateCheckResult" class="field-hint" style="margin-top:4px"></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="checkUpdateManual()">최신버전 확인</button>
+          <a class="btn btn-ghost" href="https://github.com/nokelan/LegalDocAI/releases" target="_blank" rel="noopener">GitHub 릴리즈 페이지</a>
+        </div>
+      </div>
 
       <div class="card">
         <div class="card-title"><span class="dot"></span> AI 공급자 선택</div>
@@ -372,6 +386,7 @@ select { cursor: pointer; appearance: none;
           <label>사용할 AI 공급자</label>
           <div class="field-hint">문서 생성/분석/질의/문서 Q&amp;A에 사용할 AI를 선택하세요. 선택한 공급자의 API 키가 아래에 설정되어 있어야 합니다.</div>
           <select id="providerSelect">
+            <option value="openrouter">OpenRouter (무료, 기본값)</option>
             <option value="claude">Claude (Anthropic)</option>
             <option value="openai">OpenAI (GPT)</option>
             <option value="gemini">Gemini (Google)</option>
@@ -379,6 +394,18 @@ select { cursor: pointer; appearance: none;
         </div>
         <div class="btn-row">
           <button class="btn btn-primary" onclick="saveProvider()">공급자 저장</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="dot"></span> OpenRouter API 키 <span id="openrouterStatusText" style="font-size:12px;font-weight:400;margin-left:8px"></span></div>
+        <div class="form-group">
+          <label>API 키</label>
+          <div class="field-hint">기본값은 60일간 무료로 제공되는 공용 키입니다. 만료 후에도 계속 사용하려면 OpenRouter(openrouter.ai)에서 본인의 무료 키를 발급받아 입력하세요.</div>
+          <input type="password" id="openrouterKeyInput" placeholder="설정된 키가 있으면 비워두면 유지됩니다">
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="saveSettings('openrouter')">OpenRouter 키 저장</button>
         </div>
       </div>
 
@@ -448,6 +475,7 @@ const DOC_ICONS = {
   content_cert:'<i class="fa-solid fa-envelope"></i>',
   contract_lease:'<i class="fa-solid fa-house"></i>',
   contract_service:'<i class="fa-solid fa-laptop-code"></i>',
+  contract_freelance:'<i class="fa-solid fa-user-pen"></i>',
   contract_employment:'<i class="fa-solid fa-user-tie"></i>',
   agreement:'<i class="fa-solid fa-handshake"></i>',
   complaint:'<i class="fa-solid fa-triangle-exclamation"></i>',
@@ -464,7 +492,7 @@ async function loadSettingsStatus() {
     const res = await fetch('/api/settings-status');
     const s = await res.json();
     const badge = document.getElementById('keyStatusBadge');
-    const providerOk = { claude: s.claude_configured, openai: s.openai_configured, gemini: s.gemini_configured }[s.ai_provider];
+    const providerOk = { claude: s.claude_configured, openai: s.openai_configured, gemini: s.gemini_configured, openrouter: s.openrouter_configured }[s.ai_provider];
     if (providerOk && s.law_configured) {
       badge.textContent = '키 설정 완료';
       badge.classList.remove('missing');
@@ -472,6 +500,8 @@ async function loadSettingsStatus() {
       badge.textContent = '키 설정 필요';
       badge.classList.add('missing');
     }
+    document.getElementById('openrouterStatusText').textContent = s.openrouter_configured ? '(설정됨)' : '(미설정)';
+    document.getElementById('openrouterStatusText').style.color = s.openrouter_configured ? 'var(--green)' : 'var(--red)';
     document.getElementById('claudeStatusText').textContent = s.claude_configured ? '(설정됨)' : '(미설정)';
     document.getElementById('claudeStatusText').style.color = s.claude_configured ? 'var(--green)' : 'var(--red)';
     document.getElementById('openaiStatusText').textContent = s.openai_configured ? '(설정됨)' : '(미설정)';
@@ -483,17 +513,18 @@ async function loadSettingsStatus() {
     if (s.ai_provider) document.getElementById('providerSelect').value = s.ai_provider;
     return s;
   } catch(e) {
-    return { claude_configured: false, openai_configured: false, gemini_configured: false, law_configured: false, ai_provider: 'claude' };
+    return { claude_configured: false, openai_configured: false, gemini_configured: false, openrouter_configured: false, law_configured: false, ai_provider: 'openrouter' };
   }
 }
 
 async function saveSettings(kind) {
-  const body = { claude_api_key: '', law_api_key: '', openai_api_key: '', gemini_api_key: '' };
+  const body = { claude_api_key: '', law_api_key: '', openai_api_key: '', gemini_api_key: '', openrouter_api_key: '' };
   if (kind === 'claude') body.claude_api_key = document.getElementById('claudeKeyInput').value.trim();
   if (kind === 'law') body.law_api_key = document.getElementById('lawKeyInput').value.trim();
   if (kind === 'openai') body.openai_api_key = document.getElementById('openaiKeyInput').value.trim();
   if (kind === 'gemini') body.gemini_api_key = document.getElementById('geminiKeyInput').value.trim();
-  if (!body.claude_api_key && !body.law_api_key && !body.openai_api_key && !body.gemini_api_key) { showToast('입력한 키가 없습니다', 'warn'); return; }
+  if (kind === 'openrouter') body.openrouter_api_key = document.getElementById('openrouterKeyInput').value.trim();
+  if (!body.claude_api_key && !body.law_api_key && !body.openai_api_key && !body.gemini_api_key && !body.openrouter_api_key) { showToast('입력한 키가 없습니다', 'warn'); return; }
   try {
     const res = await fetch('/api/settings', { method: 'POST', headers: headers(), body: JSON.stringify(body) });
     if (!res.ok) { const d = await res.json(); showToast(d.detail || '저장 실패', 'warn'); return; }
@@ -501,6 +532,7 @@ async function saveSettings(kind) {
     if (kind === 'law') document.getElementById('lawKeyInput').value = '';
     if (kind === 'openai') document.getElementById('openaiKeyInput').value = '';
     if (kind === 'gemini') document.getElementById('geminiKeyInput').value = '';
+    if (kind === 'openrouter') document.getElementById('openrouterKeyInput').value = '';
     showToast('저장되었습니다');
     await loadSettingsStatus();
   } catch(e) {
@@ -825,9 +857,24 @@ async function loadVersionStatus() {
   }
 }
 
+async function checkUpdateManual() {
+  const resultEl = document.getElementById('updateCheckResult');
+  resultEl.textContent = '확인 중...';
+  const v = await loadVersionStatus();
+  document.getElementById('currentVersionText').textContent = v.current_version || '-';
+  if (v.update_available) {
+    resultEl.textContent = `새 버전 v${v.latest_version}이 있습니다. GitHub 릴리즈 페이지에서 받으세요.`;
+  } else if (v.current_version) {
+    resultEl.textContent = '최신 버전을 사용 중입니다.';
+  } else {
+    resultEl.textContent = '확인에 실패했습니다. 인터넷 연결을 확인해주세요.';
+  }
+}
+
 // STARTUP
 (async () => {
   const v = await loadVersionStatus();
+  document.getElementById('currentVersionText').textContent = v.current_version || '-';
   if (v.disabled) {
     document.getElementById('disabledMessageText').textContent = v.disabled_message || '자세한 내용은 관리자에게 문의해주세요.';
     document.getElementById('disabledOverlay').style.display = 'flex';
@@ -841,11 +888,21 @@ async function loadVersionStatus() {
   }
   await init();
   const s = await loadSettingsStatus();
-  if (!s.claude_configured || !s.law_configured) {
+  const providerOk = { claude: s.claude_configured, openai: s.openai_configured, gemini: s.gemini_configured }[s.ai_provider];
+  if (!providerOk || !s.law_configured) {
     showToast('API 키를 설정해주세요', 'warn');
     switchTab('settings');
   }
 })();
+
+function sendHeartbeat() {
+  fetch('/api/heartbeat', {method: 'POST', keepalive: true}).catch(() => {});
+}
+sendHeartbeat();
+setInterval(sendHeartbeat, 15000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') sendHeartbeat();
+});
 </script>
 </body>
 </html>

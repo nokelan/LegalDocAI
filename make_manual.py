@@ -65,7 +65,7 @@ story = []
 
 # 표지
 story.append(Spacer(1, 30*mm))
-story.append(Paragraph("AI 법률 문서 도우미", sty("ct", font=font_bold, fontSize=28,
+story.append(Paragraph("법령 검색 도구", sty("ct", font=font_bold, fontSize=28,
                                               textColor=colors.HexColor("#1a1a1a"), alignment=1)))
 story.append(Paragraph("LegalDocAI", sty("cs", fontSize=16,
                                           textColor=colors.HexColor("#666666"), alignment=1, spaceAfter=4*mm)))
@@ -86,7 +86,7 @@ story.append(tbl([["장", "내용"],
                    ["2장", "라이선스 키 입력"],
                    ["3장", "법령 검색"],
                    ["4장", "판례 검색"],
-                   ["5장", "AI 법률 상담"],
+                   ["5장", "법령 질의 응답"],
                    ["6장", "계약서/문서 분석"],
                    ["7장", "법률 문서 작성"],
                    ["8장", "자주 묻는 질문"]],
@@ -97,13 +97,13 @@ story.append(PageBreak())
 story.append(Paragraph("1장. 프로그램 소개 및 실행", H1))
 story.append(hr())
 story.append(Paragraph(
-    "AI 법률 문서 도우미(LegalDocAI)는 법제처 법령정보와 AI를 결합하여 법령 검색, "
+    "법령 검색 도구(LegalDocAI)는 법제처 법령정보와 AI를 결합하여 법령 검색, "
     "판례 검색, 계약서 분석, 법률 문서 초안 생성을 지원하는 솔루션입니다.", BODY))
 story.append(Paragraph("주요 기능", H3))
 story.append(tbl([["기능", "설명"],
                    ["법령 검색", "법제처 DB에서 법령명 또는 키워드로 조문 검색"],
                    ["판례 검색", "키워드로 대법원 판례 검색 및 요약"],
-                   ["AI 법률 상담", "Claude AI와 법률 관련 자유 대화"],
+                   ["법령 질의 응답", "AI와 법령·판례·절차 관련 채팅형 검색"],
                    ["계약서 분석", "PDF/DOCX 파일 업로드 → 위험 조항 자동 분석"],
                    ["문서 작성", "근로계약서, 임대차계약서, 내용증명 등 초안 자동 생성"]],
                   [40*mm, 115*mm]))
@@ -142,10 +142,10 @@ story.append(Paragraph("3. 검색된 판례 목록에서 선택하면 요약 및
 story.append(PageBreak())
 
 # 5장
-story.append(Paragraph("5장. AI 법률 상담", H1))
+story.append(Paragraph("5장. 법령 질의 응답", H1))
 story.append(hr())
-story.append(Paragraph("좌측 메뉴에서 [AI 상담]을 선택합니다.", BODY))
-story.append(Paragraph("Claude AI와 법률 관련 질문을 자유롭게 대화할 수 있습니다.", BODY))
+story.append(Paragraph("좌측 메뉴에서 [법령 질의 응답]을 선택합니다.", BODY))
+story.append(Paragraph("법령, 판례, 법적 절차에 관한 질문을 자유롭게 할 수 있습니다. 법률 상담이 아닌 법령 정보 검색 기능입니다.", BODY))
 story.append(Paragraph("사용 예시", H3))
 story.append(tbl([["질문 유형", "예시"],
                    ["법령 해석", "근로기준법에서 연장근로 한도는?"],

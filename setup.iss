@@ -3,7 +3,7 @@
 ; 다운로드: https://jrsoftware.org/isinfo.php
 
 #define AppName "AI 법률 문서 도우미"
-#define AppVersion "1.0"
+#define AppVersion "1.1"
 #define AppExe "AI법률문서도우미.exe"
 #define AppPublisher "LegalDocAI"
 #define DistDir "dist\AI법률문서도우미"

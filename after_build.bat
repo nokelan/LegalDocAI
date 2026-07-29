@@ -8,7 +8,6 @@ if not exist "%DIST%" (
   exit /b
 )
 
-copy config.json "%DIST%\config.json" >nul
 copy API_KEY_GUIDE.md "%DIST%\API_KEY_GUIDE.md" >nul
 
 echo 배포 준비 완료: %DIST%

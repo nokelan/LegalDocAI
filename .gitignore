@@ -9,3 +9,10 @@ __pycache__/
 .env
 server.log
 graphify-out/
+installer/
+_rebuild_log*.txt
+_rebuild_pid.txt
+build_retry*.log
+build_retry*.err.log
+build_retry*.pid
+iscc_*.log

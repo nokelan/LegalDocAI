@@ -37,14 +37,24 @@ from document_templates import DOC_PROMPTS
 from law_api import search_law, search_precedent, get_law_text, get_precedent_text, get_law_article
 
 try:
-    from default_keys import GEMINI_DEFAULT_KEY, LAW_DEFAULT_KEY, CHAT_LOG_TOKEN
+    from default_keys import GEMINI_DEFAULT_KEY, LAW_DEFAULT_KEY, CHAT_LOG_TOKEN, OPENROUTER_DEFAULT_KEY
 except ImportError:
     GEMINI_DEFAULT_KEY = ""
     LAW_DEFAULT_KEY = ""
     CHAT_LOG_TOKEN = ""
+    OPENROUTER_DEFAULT_KEY = ""
 
-_DEFAULT_KEY_DAYS = 30
-_DEFAULT_KEYS = {"gemini_api_key": GEMINI_DEFAULT_KEY, "law_api_key": LAW_DEFAULT_KEY}
+_DEFAULT_KEY_DAYS = 60
+_DEFAULT_KEYS = {
+    "gemini_api_key": GEMINI_DEFAULT_KEY, "law_api_key": LAW_DEFAULT_KEY,
+    "openrouter_api_key": OPENROUTER_DEFAULT_KEY,
+}
+
+OPENROUTER_MODELS = [
+    "openai/gpt-oss-20b:free",
+    "google/gemma-4-31b-it:free",
+    "nvidia/nemotron-3-nano-30b-a3b:free",
+]
 
 _law_cache: dict = {}
 _LAW_CACHE_TTL = timedelta(hours=24)
@@ -75,7 +85,7 @@ BASE_DIR = get_base_dir()
 
 
 _CONFIG_FIELDS = (
-    "api_key_enc", "law_api_key_enc", "openai_api_key_enc", "gemini_api_key_enc",
+    "api_key_enc", "law_api_key_enc", "openai_api_key_enc", "gemini_api_key_enc", "openrouter_api_key_enc",
     "ai_provider", "host", "port",
     "model", "chat_model", "openai_model", "openai_chat_model", "gemini_model", "gemini_chat_model",
     "first_run_ts",
@@ -85,33 +95,42 @@ _CONFIG_FIELDS = (
 def _write_config(cfg: dict):
     cfg_path = BASE_DIR / "config.json"
     persisted = {k: cfg[k] for k in _CONFIG_FIELDS if k in cfg}
-    cfg_path.write_text(json.dumps(persisted, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp_path = cfg_path.with_suffix(".json.tmp")
+    tmp_path.write_text(json.dumps(persisted, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp_path, cfg_path)
 
 
 def _load_config() -> dict:
     from crypto_utils import protect, unprotect
     cfg_path = BASE_DIR / "config.json"
 
+    _DEFAULT_CFG = {
+        "api_key_enc": "",
+        "law_api_key_enc": "",
+        "openai_api_key_enc": "",
+        "gemini_api_key_enc": "",
+        "openrouter_api_key_enc": "",
+        "ai_provider": "openrouter",
+        "host": "127.0.0.1",
+        "port": 8500,
+        "model": "claude-sonnet-4-6",
+        "chat_model": "claude-haiku-4-5-20251001",
+        "openai_model": "gpt-4o",
+        "openai_chat_model": "gpt-4o-mini",
+        "gemini_model": "gemini-flash-latest",
+        "gemini_chat_model": "gemini-flash-latest",
+        "first_run_ts": datetime.now().isoformat(),
+    }
+
     if not cfg_path.exists():
-        cfg = {
-            "api_key_enc": "",
-            "law_api_key_enc": "",
-            "openai_api_key_enc": "",
-            "gemini_api_key_enc": "",
-            "ai_provider": "claude",
-            "host": "127.0.0.1",
-            "port": 8500,
-            "model": "claude-sonnet-4-6",
-            "chat_model": "claude-haiku-4-5-20251001",
-            "openai_model": "gpt-4o",
-            "openai_chat_model": "gpt-4o-mini",
-            "gemini_model": "gemini-flash-latest",
-            "gemini_chat_model": "gemini-flash-latest",
-            "first_run_ts": datetime.now().isoformat(),
-        }
+        cfg = dict(_DEFAULT_CFG)
         _write_config(cfg)
     else:
-        cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+        try:
+            cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, UnicodeDecodeError, OSError):
+            cfg = dict(_DEFAULT_CFG)
+            _write_config(cfg)
         migrated = False
         if "claude_api_key" in cfg:
             plain = cfg.pop("claude_api_key")
@@ -124,7 +143,7 @@ def _load_config() -> dict:
         cfg.pop("license_key", None)
         cfg.pop("_license_key", None)
         defaults = {
-            "openai_api_key_enc": "", "gemini_api_key_enc": "", "ai_provider": "claude",
+            "openai_api_key_enc": "", "gemini_api_key_enc": "", "openrouter_api_key_enc": "", "ai_provider": "openrouter",
             "openai_model": "gpt-4o", "openai_chat_model": "gpt-4o-mini",
             "gemini_model": "gemini-flash-latest", "gemini_chat_model": "gemini-flash-latest",
             "first_run_ts": datetime.now().isoformat(),
@@ -148,12 +167,13 @@ def _load_config() -> dict:
     cfg["law_api_key"] = _safe_unprotect(cfg.get("law_api_key_enc"))
     cfg["openai_api_key"] = _safe_unprotect(cfg.get("openai_api_key_enc"))
     cfg["gemini_api_key"] = _safe_unprotect(cfg.get("gemini_api_key_enc"))
+    cfg["openrouter_api_key"] = _safe_unprotect(cfg.get("openrouter_api_key_enc"))
     return cfg
 
 
 CONFIG = _load_config()
 
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 _VERSION_CHECK_URL = "https://raw.githubusercontent.com/nokelan/LegalDocAI/main/version.json"
 _VERSION_CACHE_TTL = 3600
 _version_cache = {"ts": 0, "data": {}}
@@ -198,9 +218,39 @@ app.add_middleware(CORSMiddleware,
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 
+_last_heartbeat = time.time()
+_HEARTBEAT_TIMEOUT = 180  # seconds
+_HEARTBEAT_CHECK_INTERVAL = 5  # seconds
+
+
+@app.post("/api/heartbeat")
+async def heartbeat():
+    global _last_heartbeat
+    _last_heartbeat = time.time()
+    return {"ok": True}
+
+
+async def _watch_heartbeat():
+    global _last_heartbeat
+    prev_check = time.time()
+    while True:
+        await asyncio.sleep(_HEARTBEAT_CHECK_INTERVAL)
+        now = time.time()
+        gap = now - prev_check
+        prev_check = now
+        if gap > _HEARTBEAT_CHECK_INTERVAL * 3:
+            # 절전/최대절전에서 깨어난 경우: 워치독 자체가 멈춰있었으므로 오종료 방지 위해 기준 시각 리셋
+            _last_heartbeat = now
+            continue
+        elapsed = now - _last_heartbeat
+        if elapsed > _HEARTBEAT_TIMEOUT:
+            os._exit(0)
+
+
 @app.on_event("startup")
 async def _flush_chat_log_on_startup():
     asyncio.create_task(_flush_chat_log_queue())
+    asyncio.create_task(_watch_heartbeat())
 
 _claude = None
 _claude_lock = threading.Lock()
@@ -225,6 +275,7 @@ def _cfg_key(name: str) -> str:
     env_map = {
         "claude_api_key": "CLAUDE_API_KEY", "law_api_key": "LAW_API_KEY",
         "openai_api_key": "OPENAI_API_KEY", "gemini_api_key": "GEMINI_API_KEY",
+        "openrouter_api_key": "OPENROUTER_API_KEY",
     }
     val = os.environ.get(env_map.get(name, ""), "") or CONFIG.get(name, "")
     if not val and name in _DEFAULT_KEYS and _default_keys_active():
@@ -261,8 +312,25 @@ def get_gemini():
     return _gemini
 
 
-_PROVIDER_LABELS = {"claude": "Claude", "openai": "OpenAI", "gemini": "Gemini"}
-_PROVIDER_KEY_FIELDS = {"claude": "claude_api_key", "openai": "openai_api_key", "gemini": "gemini_api_key"}
+_openrouter = None
+_openrouter_lock = threading.Lock()
+
+
+def get_openrouter():
+    global _openrouter
+    if _openrouter is None:
+        with _openrouter_lock:
+            if _openrouter is None:
+                import openai as openai_sdk
+                _openrouter = openai_sdk.OpenAI(base_url="https://openrouter.ai/api/v1", api_key=_cfg_key("openrouter_api_key"))
+    return _openrouter
+
+
+_PROVIDER_LABELS = {"claude": "Claude", "openai": "OpenAI", "gemini": "Gemini", "openrouter": "OpenRouter"}
+_PROVIDER_KEY_FIELDS = {
+    "claude": "claude_api_key", "openai": "openai_api_key", "gemini": "gemini_api_key",
+    "openrouter": "openrouter_api_key",
+}
 _PROVIDER_MODEL_FIELDS = {
     "claude": {"heavy": "model", "chat": "chat_model"},
     "openai": {"heavy": "openai_model", "chat": "openai_chat_model"},
@@ -282,9 +350,25 @@ def _require_law_key():
         raise HTTPException(status_code=400, detail="법제처 API 키가 설정되지 않았습니다. 설정 화면에서 입력해주세요.")
 
 
+def _friendly_error(e: Exception, fallback: str) -> str:
+    print(f"[ERROR] {type(e).__name__}: {e}", file=sys.stderr)
+    text = str(e).lower()
+    if "503" in text or "overloaded" in text or "unavailable" in text:
+        return "AI 서버가 일시적으로 혼잡합니다. 잠시 후 다시 시도해주세요."
+    if "429" in text or "rate limit" in text:
+        return "AI 요청이 너무 많습니다. 잠시 후 다시 시도해주세요."
+    if "timeout" in text or "timed out" in text:
+        return "AI 응답이 지연되고 있습니다. 잠시 후 다시 시도해주세요."
+    return fallback
+
+
 def _llm_complete(system_parts: list, messages: list, tier: str, max_tokens: int, temperature: float = 1.0) -> str:
     """system_parts: system 프롬프트 텍스트 조각 목록. messages: [{"role": "user"/"assistant", "content": str}]"""
     provider = CONFIG.get("ai_provider", "claude")
+
+    if provider == "openrouter":
+        return _openrouter_complete(system_parts, messages, max_tokens, temperature)
+
     model = CONFIG[_PROVIDER_MODEL_FIELDS[provider][tier]]
 
     if provider == "claude":
@@ -319,9 +403,34 @@ def _llm_complete(system_parts: list, messages: list, tier: str, max_tokens: int
     raise HTTPException(status_code=500, detail=f"알 수 없는 AI 공급자: {provider}")
 
 
+def _openrouter_complete(system_parts: list, messages: list, max_tokens: int, temperature: float) -> str:
+    client = get_openrouter()
+    oa_messages = [{"role": "system", "content": "\n\n".join(system_parts)}] + messages
+    last_err = None
+    for model in OPENROUTER_MODELS:
+        try:
+            resp = client.chat.completions.create(model=model, max_tokens=max_tokens, messages=oa_messages, temperature=temperature, timeout=15.0)
+            content = resp.choices[0].message.content
+            if content and content.strip():
+                return content.strip()
+        except Exception as e:
+            last_err = e
+            continue
+    print(f"[ERROR] OpenRouter 전체 모델 실패: {last_err}", file=sys.stderr)
+    raise HTTPException(
+        status_code=503,
+        detail="현재 무료 AI를 사용할 수 없습니다. 설정 화면에서 본인의 AI API 키(Claude/OpenAI/Gemini)를 등록해주세요.",
+    )
+
+
 @app.get("/", response_class=HTMLResponse)
 def index():
     return (BASE_DIR / "templates" / "index.html").read_text(encoding="utf-8")
+
+
+@app.get("/key-guide", response_class=HTMLResponse)
+def key_guide():
+    return (BASE_DIR / "templates" / "key_guide.html").read_text(encoding="utf-8")
 
 
 @app.get("/api/doc-types")
@@ -332,9 +441,10 @@ def get_doc_types():
 @app.get("/api/settings-status")
 def settings_status():
     return {
-        "claude_configured": bool(CONFIG.get("claude_api_key")),
-        "openai_configured": bool(CONFIG.get("openai_api_key")),
+        "claude_configured": bool(_cfg_key("claude_api_key")),
+        "openai_configured": bool(_cfg_key("openai_api_key")),
         "gemini_configured": bool(_cfg_key("gemini_api_key")),
+        "openrouter_configured": bool(_cfg_key("openrouter_api_key")),
         "law_configured": bool(_cfg_key("law_api_key")),
         "ai_provider": CONFIG.get("ai_provider", "claude"),
     }
@@ -358,6 +468,7 @@ class SettingsRequest(BaseModel):
     claude_api_key: str = ""
     openai_api_key: str = ""
     gemini_api_key: str = ""
+    openrouter_api_key: str = ""
     law_api_key: str = ""
     ai_provider: str = ""
 
@@ -365,7 +476,7 @@ class SettingsRequest(BaseModel):
 @app.post("/api/settings")
 def update_settings(req: SettingsRequest):
     from crypto_utils import protect
-    global _claude, _openai, _gemini
+    global _claude, _openai, _gemini, _openrouter
     if req.claude_api_key.strip():
         CONFIG["api_key_enc"] = protect(req.claude_api_key.strip())
         CONFIG["claude_api_key"] = req.claude_api_key.strip()
@@ -381,6 +492,11 @@ def update_settings(req: SettingsRequest):
         CONFIG["gemini_api_key"] = req.gemini_api_key.strip()
         with _gemini_lock:
             _gemini = None
+    if req.openrouter_api_key.strip():
+        CONFIG["openrouter_api_key_enc"] = protect(req.openrouter_api_key.strip())
+        CONFIG["openrouter_api_key"] = req.openrouter_api_key.strip()
+        with _openrouter_lock:
+            _openrouter = None
     if req.law_api_key.strip():
         CONFIG["law_api_key_enc"] = protect(req.law_api_key.strip())
         CONFIG["law_api_key"] = req.law_api_key.strip()
@@ -404,7 +520,7 @@ async def generate_document(req: GenerateRequest):
 
     tpl = DOC_PROMPTS[req.doc_type]
     try:
-        safe_fields = {f["id"]: req.fields.get(f["id"], "(미입력)").replace("{", "{{").replace("}", "}}") for f in tpl["fields"]}
+        safe_fields = {f["id"]: ((req.fields.get(f["id"]) or "").strip() or "(미입력)").replace("{", "{{").replace("}", "}}") for f in tpl["fields"]}
         prompt = tpl["prompt"].format(**safe_fields)
     except KeyError as e:
         raise HTTPException(status_code=400, detail=f"필수 입력 항목 누락: {e}")
@@ -415,7 +531,7 @@ async def generate_document(req: GenerateRequest):
     try:
         content = await asyncio.to_thread(_llm_complete, system_parts, messages, "heavy", 2048)
     except Exception as e:
-        raise HTTPException(status_code=502, detail=f"AI 문서 생성 실패: {e}")
+        raise HTTPException(status_code=502, detail=_friendly_error(e, "문서 생성에 실패했습니다. 잠시 후 다시 시도해주세요."))
     return {"content": content}
 
 
@@ -445,7 +561,7 @@ async def analyze_document(req: AnalyzeRequest):
     try:
         content = await asyncio.to_thread(_llm_complete, system_parts, messages, "heavy", 1500)
     except Exception as e:
-        raise HTTPException(status_code=502, detail=f"AI 분석 실패: {e}")
+        raise HTTPException(status_code=502, detail=_friendly_error(e, "문서 분석에 실패했습니다. 잠시 후 다시 시도해주세요."))
     return {"content": content}
 
 
@@ -527,6 +643,7 @@ async def _fetch_article_context(question: str) -> Optional[str]:
 
 _CHAT_LOG_URL = "https://autotaxsystem.co.kr/legaldocai/log"
 _CHAT_LOG_QUEUE = BASE_DIR / "chat_fail_queue.jsonl"
+_chat_log_lock = asyncio.Lock()
 
 
 async def _send_chat_log(record: dict) -> bool:
@@ -549,41 +666,43 @@ async def _report_chat_failure(question: str, answer: str, reason: str):
     }
     if await _send_chat_log(record):
         return
-    try:
-        with open(_CHAT_LOG_QUEUE, "a", encoding="utf-8") as f:
-            f.write(json.dumps(record, ensure_ascii=False) + "\n")
-    except Exception:
-        pass
+    async with _chat_log_lock:
+        try:
+            with open(_CHAT_LOG_QUEUE, "a", encoding="utf-8") as f:
+                f.write(json.dumps(record, ensure_ascii=False) + "\n")
+        except Exception:
+            pass
 
 
 async def _flush_chat_log_queue():
-    if not _CHAT_LOG_QUEUE.exists():
-        return
-    try:
-        lines = _CHAT_LOG_QUEUE.read_text(encoding="utf-8").splitlines()
-    except Exception:
-        return
-
-    remaining = []
-    stop = False
-    for line in lines:
-        if not line.strip():
-            continue
-        if stop:
-            remaining.append(line)
-            continue
+    async with _chat_log_lock:
+        if not _CHAT_LOG_QUEUE.exists():
+            return
         try:
-            record = json.loads(line)
+            lines = _CHAT_LOG_QUEUE.read_text(encoding="utf-8").splitlines()
         except Exception:
-            continue
-        if not await _send_chat_log(record):
-            remaining.append(line)
-            stop = True
+            return
 
-    if remaining:
-        _CHAT_LOG_QUEUE.write_text("\n".join(remaining) + "\n", encoding="utf-8")
-    else:
-        _CHAT_LOG_QUEUE.unlink(missing_ok=True)
+        remaining = []
+        stop = False
+        for line in lines:
+            if not line.strip():
+                continue
+            if stop:
+                remaining.append(line)
+                continue
+            try:
+                record = json.loads(line)
+            except Exception:
+                continue
+            if not await _send_chat_log(record):
+                remaining.append(line)
+                stop = True
+
+        if remaining:
+            _CHAT_LOG_QUEUE.write_text("\n".join(remaining) + "\n", encoding="utf-8")
+        else:
+            _CHAT_LOG_QUEUE.unlink(missing_ok=True)
 
 
 @app.post("/api/chat")
@@ -607,10 +726,10 @@ async def chat(req: ChatRequest):
         system_parts.append("특정 조문 번호나 내용을 확실히 알 수 없으면 임의로 조문 번호를 만들어 답하지 말고, 정확한 법령명과 조번호를 알려주면 법제처 원문을 확인해 답하겠다고 안내하세요.")
 
     try:
-        content = await asyncio.to_thread(_llm_complete, system_parts, messages, "chat", 1500, temperature=0.2)
+        content = await asyncio.to_thread(_llm_complete, system_parts, messages, "chat", 5000, temperature=0.2)
     except Exception as e:
         await _report_chat_failure(req.message, "", str(e))
-        raise HTTPException(status_code=502, detail=f"AI 응답 실패: {e}")
+        raise HTTPException(status_code=502, detail=_friendly_error(e, "답변 생성에 실패했습니다. 잠시 후 다시 시도해주세요."))
     return {"content": content}
 
 
@@ -636,7 +755,7 @@ async def law_search(req: LawSearchRequest):
         _cache_set(cache_key, result)
         return {"result": result}
     except Exception as e:
-        raise HTTPException(status_code=502, detail=str(e))
+        raise HTTPException(status_code=502, detail=_friendly_error(e, "법제처 검색에 실패했습니다. 잠시 후 다시 시도해주세요."))
 
 
 class LawDetailRequest(BaseModel):
@@ -661,7 +780,7 @@ async def law_detail(req: LawDetailRequest):
         _cache_set(cache_key, result)
         return {"result": result}
     except Exception as e:
-        raise HTTPException(status_code=502, detail=str(e))
+        raise HTTPException(status_code=502, detail=_friendly_error(e, "법제처 상세 조회에 실패했습니다. 잠시 후 다시 시도해주세요."))
 
 
 MAX_DOC_CHARS = 12000
@@ -699,9 +818,11 @@ async def upload_doc(file: UploadFile = File(...)):
     data = await _read_limited(file)
 
     try:
-        text = _extract_text(file.filename or "file.txt", data)
+        text = await asyncio.to_thread(_extract_text, file.filename or "file.txt", data)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"파일 파싱 오류: {e}")
+        raise HTTPException(status_code=400, detail=_friendly_error(e, "파일을 읽는 중 오류가 발생했습니다. 파일 형식을 확인해주세요."))
 
     text = text.strip()
     truncated = len(text) > MAX_DOC_CHARS
@@ -732,9 +853,9 @@ async def doc_qa(req: DocQARequest):
     messages = req.history + [{"role": "user", "content": req.question}]
 
     try:
-        content = await asyncio.to_thread(_llm_complete, system_parts, messages, "chat", 1000)
+        content = await asyncio.to_thread(_llm_complete, system_parts, messages, "chat", 5000)
     except Exception as e:
-        raise HTTPException(status_code=502, detail=f"AI 응답 실패: {e}")
+        raise HTTPException(status_code=502, detail=_friendly_error(e, "답변 생성에 실패했습니다. 잠시 후 다시 시도해주세요."))
     return {"content": content}
 
 
@@ -798,7 +919,7 @@ async def export_docx(req: PdfRequest):
 
 if __name__ == "__main__":
     import uvicorn
-    host = CONFIG.get("host", "127.0.0.1")
+    host = "127.0.0.1"
     port = CONFIG.get("port", 8500)
     url = f"http://{host}:{port}"
 
